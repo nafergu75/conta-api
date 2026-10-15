@@ -29,6 +29,17 @@ export interface EstadoRedSeguridad {
   motivo: string | null;
   /** Aviso previo para Ventas (desde el 1-12-2026), o null. */
   aviso: string | null;
+  /** Empresa de pruebas de VERI*FACTU: sus facturas no son reales. Un servidor anterior no lo manda. */
+  empresaPruebas?: boolean;
+  /** Aviso de caducidad del certificado (30 y 7 días antes, y caducado). Un servidor anterior no lo manda. */
+  avisoCertificado?: AvisoCertificado | null;
+}
+
+/** Aviso de caducidad del certificado de VERI*FACTU, con el texto del servidor. */
+export interface AvisoCertificado {
+  /** aviso: quedan 30 días o menos; urgente: 7 o menos; caducado: ya no vale. */
+  nivel: 'aviso' | 'urgente' | 'caducado';
+  texto: string;
 }
 
 /** details.codigo del 409 que da el servidor al emitir sin VERI*FACTU activo. */
@@ -92,4 +103,153 @@ export async function guardarDatosEmpresa<T>(datos: object): Promise<T> {
     }
     return enviar({ ...datos, confirmarCambioNif: true });
   }
+}
+
+// ---------------------------------------------------------------------------
+// Configuración > VERI*FACTU (GET /verifactu/configuracion y el certificado)
+// ---------------------------------------------------------------------------
+
+export type EstadoVerifactu = 'DESACTIVADO' | 'PRUEBAS' | 'ACTIVO';
+export type EntornoVerifactu = 'PRUEBAS' | 'PRODUCCION';
+export type TipoCertificado = 'REPRESENTANTE_PJ' | 'PERSONA_FISICA' | 'SELLO' | 'OTRO';
+export type ActuaComo = 'OBLIGADO' | 'APODERADO' | 'COLABORADOR';
+export type ClaveChecklist = 'datos' | 'certificado' | 'conexionProduccion' | 'pruebas' | 'declaracion' | 'exclusion' | 'version';
+
+/** Última prueba de conexión guardada con el certificado. */
+export interface UltimaPrueba {
+  en: string;
+  entorno: EntornoVerifactu;
+  ok: boolean;
+  tipo: string;
+  mensaje: string;
+}
+
+/** Lo que se puede ver del certificado guardado: nunca el fichero ni la contraseña. */
+export interface MetadatosCertificado {
+  titular: string;
+  nifTitular: string;
+  /** NIF de la persona que firma en un certificado de representante. */
+  nifRepresentante: string | null;
+  tipo: TipoCertificado;
+  actuaComo: ActuaComo;
+  /** El titular es la propia empresa. */
+  nifCoincide: boolean;
+  emisor: string;
+  numeroSerie: string;
+  validoDesde: string;
+  caducaEn: string;
+  huellaSha256: string;
+  subidoEn: string;
+  /** Email de quien lo subió. */
+  subidoPor: string | null;
+  diasParaCaducar: number;
+  aviso: null | 'CADUCA_30' | 'CADUCA_7' | 'CADUCADO';
+  ultimaPrueba: UltimaPrueba | null;
+}
+
+export interface PuntoChecklist {
+  clave: ClaveChecklist;
+  texto: string;
+  cumplido: boolean;
+  detalle: string | null;
+}
+
+export interface ConfiguracionVerifactu {
+  /** false: empresa extranjera (VERI*FACTU no se le aplica). */
+  aplica: boolean;
+  empresa: {
+    denominacion: string | null;
+    nif: string | null;
+    domicilio: { direccion: string | null; cp: string | null; municipio: string | null; provincia: string | null; pais: string | null };
+    faltan: Array<'denominacion' | 'nif' | 'domicilio'>;
+    /** NIF y nombre fijados con el primer registro: ya no cambian. */
+    obligadoCongelado: { nif: string; nombre: string } | null;
+  };
+  /** Es la empresa de pruebas de otra (la real). */
+  empresaPruebas: { de: { id: string; nombre: string } } | null;
+  exclusion: { motivoExclusion: 'SII' | 'FORAL' | null; siiEnAjustes: boolean; posibleForal: boolean };
+  estado: EstadoVerifactu;
+  entorno: EntornoVerifactu;
+  activaDesde: string | null;
+  certificado: MetadatosCertificado | null;
+  checklist: PuntoChecklist[];
+  /** Siempre false de momento: la activación llega en una versión posterior. */
+  puedeActivar: false;
+  sistema: { nombre: string; id: string; version: string; productor: { nombre: string; nif: string }; numeroInstalacion: string | null };
+}
+
+/** Resultado de «Probar conexión». Una conexión fallida también es un resultado (ok: false). */
+export interface ResultadoConexion {
+  ok: boolean;
+  tipo: string;
+  mensaje: string;
+  entorno: EntornoVerifactu;
+  /** Instante de la prueba (ISO). */
+  en: string;
+  ms: number;
+  codigoAeat?: number | null;
+  httpStatus?: number;
+}
+
+/** Exclusión guardada (GET y PUT /verifactu/exclusion) y si los ajustes fiscales dicen SII. */
+export interface EstadoExclusion {
+  motivoExclusion: 'SII' | 'FORAL' | null;
+  sii: boolean;
+}
+
+/** Tamaño máximo del fichero del certificado: el mismo tope que el servidor. */
+export const CERT_MAX_BYTES = 64 * 1024;
+/** Longitud máxima de la contraseña del certificado: la misma que el servidor. */
+export const CONTRASENA_CERT_MAX = 128;
+
+/** details.codigo del 400 que pide si el titular actúa como apoderado o colaborador social. */
+export const CODIGO_ACTUA_COMO = 'VERIFACTU_CERT_ACTUA_COMO';
+/** details.codigo del 429 de «acabas de probar la conexión» (trae esperarSegundos). */
+export const CODIGO_PRUEBA_RECIENTE = 'VERIFACTU_PRUEBA_RECIENTE';
+
+export const RUTA_CONFIG_VERIFACTU = '/dashboard/configuracion/verifactu';
+
+export const verifactuApi = {
+  configuracion: () => apiFetch<ConfiguracionVerifactu>(companyPath('/verifactu/configuracion')),
+
+  /**
+   * Sube o sustituye el certificado. La contraseña solo viaja en esta petición
+   * (multipart): no se guarda en el navegador ni se escribe en ningún registro.
+   */
+  subirCertificado: (datos: { fichero: File; contrasena: string; actuaComo?: 'APODERADO' | 'COLABORADOR' }) => {
+    const cuerpo = new FormData();
+    // Primero los campos de texto y después el fichero, como espera el servidor.
+    cuerpo.append('contrasena', datos.contrasena);
+    if (datos.actuaComo) cuerpo.append('actuaComo', datos.actuaComo);
+    cuerpo.append('certificado', datos.fichero, datos.fichero.name);
+    return apiFetch<{ certificado: MetadatosCertificado; sustituido: boolean }>(companyPath('/verifactu/certificado'), { method: 'PUT', body: cuerpo });
+  },
+
+  borrarCertificado: () => apiFetch<{ borrado: true }>(companyPath('/verifactu/certificado'), { method: 'DELETE' }),
+
+  probarConexion: () =>
+    apiFetch<{ resultado: ResultadoConexion }>(companyPath('/verifactu/certificado/probar'), { method: 'POST' }).then((r) => r.resultado),
+
+  leerExclusion: () => apiFetch<EstadoExclusion>(companyPath('/verifactu/exclusion')),
+
+  fijarExclusion: (datos: { motivoExclusion: 'SII' | 'FORAL' | null; motivo: string }) =>
+    apiFetch<EstadoExclusion>(companyPath('/verifactu/exclusion'), { method: 'PUT', body: JSON.stringify(datos) }),
+};
+
+/** Un dato de details del error del servidor (p. ej. esperarSegundos o titular), o undefined. */
+export function detalleDelError(e: unknown, clave: string): unknown {
+  const d = e instanceof ApiError ? e.detalles : undefined;
+  return d && typeof d === 'object' ? (d as Record<string, unknown>)[clave] : undefined;
+}
+
+/** «15/10/2026» en hora de España. */
+export function fechaEspana(iso: string): string {
+  return new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Madrid' });
+}
+
+/** «15/10/2026 a las 10:30» en hora de España. */
+export function fechaHoraEspana(iso: string): string {
+  const d = new Date(iso);
+  const hora = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+  return `${fechaEspana(iso)} a las ${hora}`;
 }
