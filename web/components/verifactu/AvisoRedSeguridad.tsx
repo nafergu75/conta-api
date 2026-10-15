@@ -68,6 +68,12 @@ export default function AvisoRedSeguridad({ estado, donde }: { estado: EstadoRed
   return certificado;
 }
 
+const TITULO_CADUCIDAD: Record<AvisoCertificado['nivel'], string> = {
+  aviso: 'Certificado: caduca pronto.',
+  urgente: 'Certificado a punto de caducar.',
+  caducado: 'Certificado caducado.',
+};
+
 /**
  * Aviso de caducidad del certificado de VERI*FACTU (30 y 7 días antes, y ya
  * caducado). Lo ve quien ve las ventas; el enlace a Configuración > VERI*FACTU,
@@ -90,7 +96,7 @@ export function AvisoCertificadoVerifactu({ aviso }: { aviso: AvisoCertificado }
     >
       <Certificate size={20} weight="duotone" className="mt-0.5 shrink-0" aria-hidden />
       <p className="min-w-0">
-        <span className="font-semibold">{aviso.nivel === 'caducado' ? 'Certificado caducado.' : 'Certificado a punto de caducar.'}</span> {aviso.texto}
+        <span className="font-semibold">{TITULO_CADUCIDAD[aviso.nivel] ?? 'Certificado de VERI*FACTU.'}</span> {aviso.texto}
         {esAdmin ? (
           <>
             {' '}
