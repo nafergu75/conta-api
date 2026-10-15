@@ -76,8 +76,10 @@ const TITULO_CADUCIDAD: Record<AvisoCertificado['nivel'], string> = {
 
 /**
  * Aviso de caducidad del certificado de VERI*FACTU (30 y 7 días antes, y ya
- * caducado). Lo ve quien ve las ventas; el enlace a Configuración > VERI*FACTU,
- * solo el administrador de la empresa, que es quien puede sustituirlo.
+ * caducado). Lo ve quien ve las ventas. El servidor dice solo qué pasa y
+ * cuándo; lo que hay que hacer depende de quién lo lee: el administrador de la
+ * empresa, que es quien puede sustituirlo, tiene el enlace a Configuración >
+ * VERI*FACTU; los demás, que avisen al administrador.
  */
 export function AvisoCertificadoVerifactu({ aviso }: { aviso: AvisoCertificado }) {
   const [esAdmin, setEsAdmin] = useState(false);
@@ -89,6 +91,7 @@ export function AvisoCertificadoVerifactu({ aviso }: { aviso: AvisoCertificado }
     return () => window.removeEventListener(EVENTO_SESION, leer);
   }, []);
   const rojo = aviso.nivel !== 'aviso';
+  const caducado = aviso.nivel === 'caducado';
   return (
     <div
       role={rojo ? 'alert' : 'status'}
@@ -99,13 +102,16 @@ export function AvisoCertificadoVerifactu({ aviso }: { aviso: AvisoCertificado }
         <span className="font-semibold">{TITULO_CADUCIDAD[aviso.nivel] ?? 'Certificado de VERI*FACTU.'}</span> {aviso.texto}
         {esAdmin ? (
           <>
-            {' '}
+            {caducado ? ' Sube uno vigente en ' : ' Pide la renovación y sube el certificado nuevo en '}
             <Link href={RUTA_CONFIG_VERIFACTU} className="font-medium underline underline-offset-2">
-              Ir a VERI*FACTU
+              Configuración &gt; VERI*FACTU
             </Link>
+            .
           </>
+        ) : caducado ? (
+          ' Avisa al administrador de la empresa para que suba uno vigente.'
         ) : (
-          ' Avisa al administrador de la empresa.'
+          ' Avisa al administrador de la empresa para que lo renueve.'
         )}
       </p>
     </div>
