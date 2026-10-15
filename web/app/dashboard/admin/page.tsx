@@ -787,7 +787,8 @@ function ModalEmpresaPruebas({
           </p>
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" onClick={cerrar} disabled={creando} className={BOTON_SECUNDARIO_ALTO}>
+          {/* El foco entra en la ventana por lo seguro: «Cancelar». */}
+          <button type="button" onClick={cerrar} disabled={creando} className={BOTON_SECUNDARIO_ALTO} autoFocus>
             Cancelar
           </button>
           <button type="button" onClick={crear} disabled={creando} aria-busy={creando || undefined} className={BOTON_PRIMARIO}>
