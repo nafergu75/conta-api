@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Buildings,
   CheckCircle,
+  Flask,
   Key,
   MagnifyingGlass,
   PencilSimple,
@@ -35,6 +36,8 @@ import {
 import EditorPermisos from '@/components/admin/EditorPermisos';
 import ContrasenaProvisional from '@/components/admin/ContrasenaProvisional';
 import RedSeguridadVerifactu from '@/components/admin/RedSeguridadVerifactu';
+import { esPaisEspana } from '@/lib/configuracion';
+import { RUTA_CONFIG_VERIFACTU } from '@/lib/verifactu';
 import {
   BotonAjustar,
   Etiqueta,
@@ -94,6 +97,8 @@ interface EmpresaAdmin {
   /** Solo en la respuesta del alta: si ya tiene todo para facturar y lo que falta. */
   completo?: boolean;
   pendientes?: string[];
+  /** Empresa de pruebas de VERI*FACTU: id de la empresa real cuyo NIF usa (null = empresa normal). Un servidor anterior no lo manda. */
+  pruebasVerifactuDe?: string | null;
 }
 
 interface AccesoEmpresa {
@@ -220,6 +225,8 @@ export default function AdministracionPage() {
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [modal, setModal] = useState<'empresa' | 'usuario' | null>(null);
+  // Empresa real de la que se va a crear la empresa de pruebas de VERI*FACTU.
+  const [pruebasDe, setPruebasDe] = useState<EmpresaAdmin | null>(null);
   const [gestionando, setGestionando] = useState<string | null>(null);
   // Catalogo de areas y perfiles. Si no se puede cargar (servidor antiguo), los
   // accesos se gestionan solo con el perfil y no se ensena «Permisos».
@@ -443,7 +450,7 @@ export default function AdministracionPage() {
           </section>
         ) : pestana === 'empresas' ? (
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_48px_64px_100px_176px] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 lg:grid">
+            <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_48px_64px_100px_216px] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 lg:grid">
               <span>Empresa</span>
               <span>NIF</span>
               <span>País</span>
@@ -460,12 +467,17 @@ export default function AdministracionPage() {
                 {empresasFiltradas.map((e) => (
                   <li
                     key={e.id}
-                    className="grid grid-cols-2 gap-x-3 gap-y-1.5 px-4 py-3 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_48px_64px_100px_176px] lg:items-center"
+                    className="grid grid-cols-2 gap-x-3 gap-y-1.5 px-4 py-3 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_48px_64px_100px_216px] lg:items-center"
                   >
                     <div className="col-span-2 min-w-0 lg:col-span-1">
                       <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
                         <span className="truncate">{e.nombre}</span>
                         {e.id === empresaActual && <Etiqueta tono="verde">Estás aquí</Etiqueta>}
+                        {e.pruebasVerifactuDe && (
+                          <span title={`Empresa de pruebas de «${empresas.find((x) => x.id === e.pruebasVerifactuDe)?.nombre ?? 'otra empresa'}»: solo envía al entorno de pruebas de la AEAT`}>
+                            <Etiqueta tono="indigo">Pruebas VERI*FACTU</Etiqueta>
+                          </span>
+                        )}
                       </p>
                       <p className="truncate text-xs text-slate-500">
                         {[e.codigo && `Código ${e.codigo}`, e.denominacion && e.denominacion !== e.nombre ? e.denominacion : null, e.creadoEn && `Alta ${fechaCorta(e.creadoEn)}`]
@@ -508,6 +520,20 @@ export default function AdministracionPage() {
                       >
                         <Power size={14} /> <span className="lg:sr-only">{e.activa ? 'Desactivar' : 'Activar'}</span>
                       </button>
+                      {puedeTenerPruebas(e, empresas) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setError('');
+                            setAviso('');
+                            setPruebasDe(e);
+                          }}
+                          className={BOTON_INDIGO}
+                          title="Crear empresa de pruebas VERI*FACTU"
+                        >
+                          <Flask size={14} /> <span className="lg:sr-only">Crear empresa de pruebas VERI*FACTU</span>
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -607,6 +633,19 @@ export default function AdministracionPage() {
         />
       )}
 
+      {pruebasDe && (
+        <ModalEmpresaPruebas
+          real={pruebasDe}
+          onClose={() => setPruebasDe(null)}
+          onCreada={async (e) => {
+            setError('');
+            setAviso(`Empresa de pruebas «${e.nombre}» creada. Eres su administrador.`);
+            await cargar();
+            avisarMenu();
+          }}
+        />
+      )}
+
       {modal === 'usuario' && (
         <ModalNuevoUsuario
           empresas={empresas}
@@ -632,6 +671,131 @@ export default function AdministracionPage() {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Empresa real que puede tener empresa de pruebas de VERI*FACTU: española, con
+ * NIF, que no sea ella misma de pruebas y que aún no tenga una. El servidor lo
+ * vuelve a comprobar (también que no esté fuera de VERI*FACTU por el SII o foral).
+ * Con un servidor anterior (sin pruebasVerifactuDe en la lista) no se ofrece.
+ */
+function puedeTenerPruebas(e: EmpresaAdmin, empresas: EmpresaAdmin[]): boolean {
+  return (
+    e.pruebasVerifactuDe !== undefined &&
+    !e.pruebasVerifactuDe &&
+    esPaisEspana(e.pais) &&
+    !!e.nif?.trim() &&
+    !empresas.some((x) => x.pruebasVerifactuDe === e.id)
+  );
+}
+
+/**
+ * Alta de la empresa de pruebas de VERI*FACTU de una empresa real (spec 12.1):
+ * explica qué se crea y pide confirmarlo. Al terminar ofrece entrar en ella
+ * para subir el certificado, que cada empresa guarda por su cuenta.
+ */
+function ModalEmpresaPruebas({
+  real,
+  onClose,
+  onCreada,
+}: {
+  real: EmpresaAdmin;
+  onClose: () => void;
+  onCreada: (e: EmpresaAdmin) => Promise<void>;
+}) {
+  const [creando, setCreando] = useState(false);
+  const [error, setError] = useState('');
+  const [creada, setCreada] = useState<EmpresaAdmin | null>(null);
+
+  const cerrar = () => {
+    if (!creando) onClose();
+  };
+
+  const crear = async () => {
+    setCreando(true);
+    setError('');
+    let empresa: EmpresaAdmin;
+    try {
+      empresa = await apiFetch<EmpresaAdmin>(`/admin/empresas/${encodeURIComponent(real.id)}/pruebas-verifactu`, {
+        method: 'POST',
+        body: JSON.stringify({ confirmar: true }),
+      });
+    } catch (e) {
+      setError(errorMessage(e));
+      setCreando(false);
+      return;
+    }
+    setCreada(empresa);
+    setCreando(false);
+    await onCreada(empresa);
+  };
+
+  const entrar = (e: EmpresaAdmin) => {
+    cambiarEmpresa(e.id, e.nombre);
+    window.location.assign(RUTA_CONFIG_VERIFACTU);
+  };
+
+  if (creada) {
+    return (
+      <Modal titulo="Empresa de pruebas creada" onClose={onClose} ancho="max-w-lg">
+        <div className="flex flex-col gap-4">
+          <div role="status" className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+            <CheckCircle size={22} weight="fill" className="mt-0.5 shrink-0 text-emerald-600" aria-hidden />
+            <p className="min-w-0 break-words text-sm text-emerald-800">
+              <span className="font-medium">«{creada.nombre}» ya está dada de alta.</span> Eres su administrador.
+            </p>
+          </div>
+          <p className="text-sm text-slate-700">
+            Ahora entra en ella y sube el certificado de la sociedad en Configuración &gt; VERI*FACTU (el mismo fichero que en la empresa real) para
+            probar la conexión con la AEAT.
+          </p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={onClose} className={BOTON_SECUNDARIO_ALTO}>
+              Seguir en Administración
+            </button>
+            <button type="button" onClick={() => entrar(creada)} className={BOTON_PRIMARIO} autoFocus>
+              Entrar y subir el certificado <ArrowRight size={16} aria-hidden />
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal titulo="Crear empresa de pruebas VERI*FACTU" onClose={cerrar} ancho="max-w-lg">
+      <div className="flex flex-col gap-4 text-sm text-slate-700">
+        <p>
+          Sirve para probar VERI*FACTU con la AEAT sin tocar las facturas de <span className="font-medium text-slate-900">«{real.nombre}»</span>. Se
+          crea una empresa nueva:
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            Con los datos de «{real.nombre}», su NIF real{real.nif ? ` (${real.nif})` : ''} y el nombre «{real.nombre} (PRUEBAS)».
+          </li>
+          <li>Con sus propias series de facturas (empiezan por PRU, PRR y PRT), separadas de las de la empresa real.</li>
+          <li>Sus facturas solo van al entorno de pruebas de la AEAT y su PDF lleva la marca «PRUEBAS – SIN VALIDEZ».</li>
+          <li>Hay que subir otra vez el certificado en ella: cada empresa guarda el suyo.</li>
+          <li>Desaparece cuando se borren todos los datos de la plataforma antes de la entrega.</li>
+        </ul>
+        <p>No cambia nada en «{real.nombre}». Quedarás como administrador de la empresa de pruebas.</p>
+        {error && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-700">
+            <WarningCircle size={18} className="mt-0.5 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{error}</span>
+          </p>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={cerrar} disabled={creando} className={BOTON_SECUNDARIO_ALTO}>
+            Cancelar
+          </button>
+          <button type="button" onClick={crear} disabled={creando} aria-busy={creando || undefined} className={BOTON_PRIMARIO}>
+            <Flask size={16} aria-hidden /> {creando ? 'Creando…' : 'Crear'}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
