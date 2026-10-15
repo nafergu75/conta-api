@@ -33,6 +33,8 @@ export const PERMISOS_CONFIGURACION = {
   impuestos: { ver: ['impuestos:read'], editar: ['impuestos:write'] },
   miembros: { ver: ['admin:empresa'], editar: ['admin:empresa'] },
   reabrir: { ver: ['admin:empresa'], editar: ['admin:empresa'] },
+  // VERI*FACTU: lo ve el administrador de la empresa; el certificado y la prueba de conexión piden config:write (también solo del administrador).
+  verifactu: { ver: ['admin:empresa'], editar: ['config:write'] },
 } as const;
 
 export type BloqueConfiguracion = keyof typeof PERMISOS_CONFIGURACION;
