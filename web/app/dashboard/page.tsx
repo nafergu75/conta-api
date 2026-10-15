@@ -13,6 +13,7 @@ import SelectorAnio from '@/components/SelectorAnio';
 import { anioOTodosDeUrl, ponerEnUrl } from '@/lib/urlEstado';
 import { AlertCard } from '@/components/dashboard/AlertCard';
 import { AvisoArranque } from '@/components/contabilidad/AvisoArranque';
+import AvisoCertificadoPanel from '@/components/verifactu/AvisoCertificadoPanel';
 import { arranqueApi } from '@/lib/arranque';
 import { CobrosClientes } from '@/components/dashboard/CobrosClientes';
 import { UltimasFacturas } from '@/components/dashboard/UltimasFacturas';
@@ -176,6 +177,7 @@ export default function DashboardPage() {
     nuevoGasto: boolean;
     abrirVentas: boolean;
     abrirGastos: boolean;
+    verifactu: boolean;
   } | null>(null);
   // Plazos de la AEAT del servidor (día hábil, ajustes fiscales); sin permiso de impuestos, el calendario general.
   const { vencimientos: vencimientosAeat, vencidos: vencidosAeat, vencidosPorAnio } = useVencimientosAeat(4, !!acceso?.aeat);
@@ -215,6 +217,8 @@ export default function DashboardPage() {
       // Abrir la ficha de una venta o de un cliente, y la de un gasto o de un proveedor.
       abrirVentas: tieneAlgunPermiso(user, ['ventas:read', 'contabilidad:read']),
       abrirGastos: tieneAlgunPermiso(user, ['compras:read', 'contabilidad:read']),
+      // Aviso de caducidad del certificado de VERI*FACTU (GET /verifactu/red-seguridad pide ventas:read).
+      verifactu: tieneAlgunPermiso(user, ['ventas:read']),
     });
   }, []);
 
@@ -327,6 +331,7 @@ export default function DashboardPage() {
         {(acceso?.nuevaVenta || acceso?.nuevoGasto) && <div className="sm:hidden flex gap-2 [&>*]:flex-1">{accionesNuevas}</div>}
 
         {acceso?.arranque && <AvisoArranque />}
+        {acceso?.verifactu && <AvisoCertificadoPanel />}
         {sinAccesoResumen && (
           <div role="status" className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
             {soloVentasPorCliente
