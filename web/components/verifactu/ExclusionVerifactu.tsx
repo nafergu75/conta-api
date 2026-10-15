@@ -47,6 +47,11 @@ export default function ExclusionVerifactu({
   const [hecho, setHecho] = useState<string | null>(null);
   const motivoRef = useRef<HTMLTextAreaElement>(null);
   const opcionesRef = useRef<HTMLFieldSetElement>(null);
+  const hechoRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (hecho) hechoRef.current?.focus();
+  }, [hecho]);
 
   const cargar = useCallback(() => {
     setErrorCarga(null);
@@ -182,8 +187,8 @@ export default function ExclusionVerifactu({
                 <label
                   key={o.valor}
                   className={`flex min-h-[44px] items-start gap-3 rounded-lg border p-3 text-sm ${
-                    opcion === o.valor ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'
-                  } ${o.deshabilitada ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                    opcion === o.valor ? 'border-emerald-200 bg-emerald-50' : o.deshabilitada ? 'border-slate-200 bg-slate-50' : 'border-slate-200 bg-white'
+                  } ${o.deshabilitada ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   <input
                     type="radio"
@@ -199,9 +204,9 @@ export default function ExclusionVerifactu({
                     className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
                   />
                   <span className="min-w-0">
-                    <span className="block font-medium text-slate-900">{o.titulo}</span>
+                    <span className={`block font-medium ${o.deshabilitada ? 'text-slate-600' : 'text-slate-900'}`}>{o.titulo}</span>
                     <span className="block text-slate-600">{o.ayuda}</span>
-                    {o.porQue && <span className="block text-slate-600">{o.porQue}</span>}
+                    {o.porQue && <span className="block font-medium text-slate-700">{o.porQue}</span>}
                   </span>
                 </label>
               ))}
@@ -249,14 +254,17 @@ export default function ExclusionVerifactu({
               {errores.general}
             </p>
           )}
-          <div aria-live="polite">
-            {hecho && (
-              <p className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-                <CheckCircle size={18} className="mt-0.5 shrink-0" aria-hidden />
-                <span>{hecho}</span>
-              </p>
-            )}
-          </div>
+          {/* Tras guardar, el foco va a este mensaje: el botón «Guardar» queda desactivado. */}
+          {hecho && (
+            <p
+              ref={hechoRef}
+              tabIndex={-1}
+              className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            >
+              <CheckCircle size={18} className="mt-0.5 shrink-0" aria-hidden />
+              <span>{hecho}</span>
+            </p>
+          )}
 
           {puedeEditar && (
             <button type="submit" disabled={!cambiado || guardando} aria-busy={guardando || undefined} className={BOTON_PRINCIPAL}>
