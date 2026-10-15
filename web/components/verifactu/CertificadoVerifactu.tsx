@@ -539,12 +539,12 @@ function FichaCertificado({ certificado: c, copiada, onCopiar }: { certificado: 
         )}
         <Dato titulo="Tipo de certificado">{NOMBRE_TIPO[c.tipo] ?? c.tipo}</Dato>
         <Dato titulo="Actúa como">{NOMBRE_ACTUA[c.actuaComo] ?? c.actuaComo}</Dato>
-        <Dato titulo="Emitido por">{c.emisor}</Dato>
+        <Dato titulo="Emisor (según el fichero)">{c.emisor}</Dato>
         <Dato titulo="Válido desde">{fechaEspana(c.validoDesde)}</Dato>
         <Dato titulo="Válido hasta">
           {fechaEspana(c.caducaEn)}
           {c.aviso !== 'CADUCADO' && (
-            <span className="text-slate-600"> ({c.diasParaCaducar === 1 ? 'falta 1 día' : `faltan ${Math.max(0, c.diasParaCaducar)} días`})</span>
+            <span className="text-slate-600"> ({c.diasParaCaducar <= 0 ? 'caduca hoy' : c.diasParaCaducar === 1 ? 'falta 1 día' : `faltan ${c.diasParaCaducar} días`})</span>
           )}
         </Dato>
         <Dato titulo="Número de serie">
