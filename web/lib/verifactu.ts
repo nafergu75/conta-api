@@ -142,9 +142,16 @@ export interface MetadatosCertificado {
   subidoEn: string;
   /** Email de quien lo subió. */
   subidoPor: string | null;
+  /** Días naturales (hora de Madrid) hasta el día en que caduca: 0 = hoy. */
   diasParaCaducar: number;
   aviso: null | 'CADUCA_30' | 'CADUCA_7' | 'CADUCADO';
   ultimaPrueba: UltimaPrueba | null;
+  /**
+   * Hasta cuándo no se puede volver a probar la conexión (ISO), o null. El
+   * minuto sigue contando aunque se sustituya el certificado. Opcional: un
+   * servidor anterior no lo manda.
+   */
+  proximaPruebaDesde?: string | null;
 }
 
 export interface PuntoChecklist {
