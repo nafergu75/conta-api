@@ -1,8 +1,10 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ShieldWarning, WarningCircle } from '@phosphor-icons/react';
-import { fechaLarga, type EstadoRedSeguridad } from '@/lib/verifactu';
+import { Certificate, ShieldWarning, WarningCircle } from '@phosphor-icons/react';
+import { EVENTO_SESION, getUser, tieneAlgunPermiso } from '@/lib/auth';
+import { fechaLarga, RUTA_CONFIG_VERIFACTU, type AvisoCertificado, type EstadoRedSeguridad } from '@/lib/verifactu';
 
 /** Pantalla donde sale el aviso: cada una da la salida que tiene sentido allí. */
 export type DondeAviso = 'lista' | 'formulario' | 'borrador';
@@ -19,41 +21,87 @@ const QUE_HACER: Record<DondeAviso, string> = {
  * o, desde el 1-1-2027, que ya no se puede emitir. Con el bloqueo, además de lo
  * que se puede hacer en esa pantalla, la salida para quien tiene que entregar
  * una factura ya: hacerla con otro programa y registrarla con el lector (la red
- * no bloquea las facturas que expidió otro programa). No pinta nada si la red
- * no afecta a la empresa.
+ * no bloquea las facturas que expidió otro programa). Debajo, si el certificado
+ * de VERI*FACTU caduca en 30 días o menos (o ya ha caducado), su aviso. No pinta
+ * nada si no hay nada que avisar.
  */
 export default function AvisoRedSeguridad({ estado, donde }: { estado: EstadoRedSeguridad | null; donde: DondeAviso }) {
   if (!estado) return null;
+  const certificado = estado.avisoCertificado ? <AvisoCertificadoVerifactu aviso={estado.avisoCertificado} /> : null;
   if (estado.bloquea) {
     return (
-      <div role="alert" className="flex gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-        <ShieldWarning size={20} weight="duotone" className="mt-0.5 shrink-0" aria-hidden />
-        <div className="space-y-1">
-          <p className="font-semibold">Todavía no se pueden emitir facturas de esta empresa</p>
-          <p>
-            Desde el {fechaLarga(estado.inicio)} hace falta tener VERI*FACTU activo para emitir. {QUE_HACER[donde]}
-          </p>
-          <p>
-            Si tienes que entregar una factura ya, hazla con un programa que tenga VERI*FACTU (por ejemplo, el gratuito de la AEAT) y
-            regístrala aquí con el{' '}
-            <Link href="/dashboard/ventas/lector-ingresos" className="font-medium underline underline-offset-2">
-              lector de facturas
-            </Link>
-            .
-          </p>
+      <>
+        <div role="alert" className="flex gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+          <ShieldWarning size={20} weight="duotone" className="mt-0.5 shrink-0" aria-hidden />
+          <div className="space-y-1">
+            <p className="font-semibold">Todavía no se pueden emitir facturas de esta empresa</p>
+            <p>
+              Desde el {fechaLarga(estado.inicio)} hace falta tener VERI*FACTU activo para emitir. {QUE_HACER[donde]}
+            </p>
+            <p>
+              Si tienes que entregar una factura ya, hazla con un programa que tenga VERI*FACTU (por ejemplo, el gratuito de la AEAT) y
+              regístrala aquí con el{' '}
+              <Link href="/dashboard/ventas/lector-ingresos" className="font-medium underline underline-offset-2">
+                lector de facturas
+              </Link>
+              .
+            </p>
+          </div>
         </div>
-      </div>
+        {certificado}
+      </>
     );
   }
   if (estado.aviso) {
     return (
-      <div role="status" className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-        <WarningCircle size={20} weight="duotone" className="mt-0.5 shrink-0" aria-hidden />
-        <p>
-          <span className="font-semibold">VERI*FACTU.</span> {estado.aviso}
-        </p>
-      </div>
+      <>
+        <div role="status" className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <WarningCircle size={20} weight="duotone" className="mt-0.5 shrink-0" aria-hidden />
+          <p>
+            <span className="font-semibold">VERI*FACTU.</span> {estado.aviso}
+          </p>
+        </div>
+        {certificado}
+      </>
     );
   }
-  return null;
+  return certificado;
+}
+
+/**
+ * Aviso de caducidad del certificado de VERI*FACTU (30 y 7 días antes, y ya
+ * caducado). Lo ve quien ve las ventas; el enlace a Configuración > VERI*FACTU,
+ * solo el administrador de la empresa, que es quien puede sustituirlo.
+ */
+export function AvisoCertificadoVerifactu({ aviso }: { aviso: AvisoCertificado }) {
+  const [esAdmin, setEsAdmin] = useState(false);
+  useEffect(() => {
+    // La sesión vive en el navegador: se lee tras montar y al cambiar los permisos.
+    const leer = () => setEsAdmin(tieneAlgunPermiso(getUser(), ['admin:empresa']));
+    leer();
+    window.addEventListener(EVENTO_SESION, leer);
+    return () => window.removeEventListener(EVENTO_SESION, leer);
+  }, []);
+  const rojo = aviso.nivel !== 'aviso';
+  return (
+    <div
+      role={rojo ? 'alert' : 'status'}
+      className={`flex gap-3 rounded-lg border p-3 text-sm ${rojo ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
+    >
+      <Certificate size={20} weight="duotone" className="mt-0.5 shrink-0" aria-hidden />
+      <p className="min-w-0">
+        <span className="font-semibold">{aviso.nivel === 'caducado' ? 'Certificado caducado.' : 'Certificado a punto de caducar.'}</span> {aviso.texto}
+        {esAdmin ? (
+          <>
+            {' '}
+            <Link href={RUTA_CONFIG_VERIFACTU} className="font-medium underline underline-offset-2">
+              Ir a VERI*FACTU
+            </Link>
+          </>
+        ) : (
+          ' Avisa al administrador de la empresa.'
+        )}
+      </p>
+    </div>
+  );
 }
