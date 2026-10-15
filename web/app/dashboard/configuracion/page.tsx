@@ -14,6 +14,7 @@ import {
   ListNumbers,
   Robot,
   RocketLaunch,
+  SealCheck,
   ShieldCheck,
   TreeStructure,
   UsersThree,
@@ -340,6 +341,11 @@ export default function ConfiguracionPortada() {
         {verSeries && (
           <Tarjeta icono={ListNumbers} titulo="Series de numeración" href={`${BASE}/series`}>
             Series de facturas, rectificativas y proformas, con su próximo número.
+          </Tarjeta>
+        )}
+        {puedeVer(user, 'verifactu') && espanola !== false && (
+          <Tarjeta icono={SealCheck} titulo="VERI*FACTU" href={`${BASE}/verifactu`}>
+            El certificado electrónico de la empresa y la prueba de conexión con la AEAT. Desde aquí todavía no se activa nada.
           </Tarjeta>
         )}
         {tieneAlgunPermiso(user, ['admin:empresa']) && (
