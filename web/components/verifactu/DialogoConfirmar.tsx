@@ -9,7 +9,9 @@ import { WarningCircle } from '@phosphor-icons/react';
  *
  * Accesible con el teclado: al abrirse el foco va a «Cancelar» (lo seguro),
  * el tabulador no sale de la ventana, Escape cancela y, al cerrarse, el foco
- * vuelve al botón que la abrió. Mientras se hace la acción no se puede cerrar.
+ * vuelve al botón que la abrió. Mientras se hace la acción no se puede cerrar,
+ * los botones se desactivan y el foco se queda en la propia ventana (sin
+ * escaparse con el tabulador); al acabar con error, vuelve a «Cancelar».
  */
 export default function DialogoConfirmar({
   titulo,
@@ -54,7 +56,12 @@ export default function DialogoConfirmar({
       const enfocables = Array.from(
         cajaRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled])'),
       );
-      if (!enfocables.length) return;
+      if (!enfocables.length) {
+        // Mientras se hace la acción no hay nada que se pueda enfocar: el foco se queda en la ventana.
+        e.preventDefault();
+        cajaRef.current.focus({ preventScroll: true });
+        return;
+      }
       const primero = enfocables[0];
       const ultimo = enfocables[enfocables.length - 1];
       const dentro = cajaRef.current.contains(document.activeElement);
@@ -70,6 +77,16 @@ export default function DialogoConfirmar({
     };
   }, []);
 
+  // Al empezar la acción, los botones se desactivan y perderían el foco: pasa a la ventana. Al
+  // acabar (con error, porque si sale bien la ventana se cierra), vuelve a «Cancelar».
+  useEffect(() => {
+    const caja = cajaRef.current;
+    if (!caja) return;
+    const activo = document.activeElement;
+    if (ocupado && (activo === document.body || (activo instanceof HTMLButtonElement && caja.contains(activo)))) caja.focus({ preventScroll: true });
+    if (!ocupado && activo === caja) cancelarRef.current?.focus({ preventScroll: true });
+  }, [ocupado]);
+
   const claseConfirmar = peligro
     ? 'bg-rose-600 text-white hover:bg-rose-700'
     : 'bg-emerald-600 text-white hover:bg-emerald-700';
@@ -82,11 +99,12 @@ export default function DialogoConfirmar({
     >
       <div
         ref={cajaRef}
+        tabIndex={-1}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={`${id}-titulo`}
         aria-describedby={`${id}-texto`}
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-xl bg-white p-5 shadow-xl sm:rounded-xl sm:p-6"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-xl bg-white p-5 shadow-xl focus:outline-none sm:rounded-xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-3">
