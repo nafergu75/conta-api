@@ -30,7 +30,10 @@ import { BOTON_PELIGRO, BOTON_PRINCIPAL, BOTON_SECUNDARIO, CAMPO, CAMPO_BASE, TA
  * La contraseña y el fichero solo viven en la memoria de este componente
  * mientras se sube: no se guardan en el navegador (ni localStorage ni nada
  * parecido), no se escriben en la consola y se borran al terminar bien, al
- * cancelar y al salir de la pantalla. Si el titular no es la empresa, el
+ * cancelar y al salir de la pantalla (también si se sale recargando la página,
+ * por si el navegador la guarda para el botón «Atrás»). El campo de la
+ * contraseña no es controlado: su valor solo está en el campo (React no lo
+ * copia al atributo value del HTML) y se lee al enviar. Si el titular no es la empresa, el
  * servidor pregunta si actúa como apoderado o como colaborador social y se
  * reenvía el mismo fichero con la misma contraseña.
  */
@@ -81,7 +84,6 @@ export default function CertificadoVerifactu({
   const id = useId();
   const [abierto, setAbierto] = useState(false);
   const [fichero, setFichero] = useState<File | null>(null);
-  const [contrasena, setContrasena] = useState('');
   const [verContrasena, setVerContrasena] = useState(false);
   const [pregunta, setPregunta] = useState<PreguntaActuaComo | null>(null);
   const [actuaComo, setActuaComo] = useState<'APODERADO' | 'COLABORADOR' | ''>('');
@@ -109,7 +111,6 @@ export default function CertificadoVerifactu({
   /** Olvida el fichero y la contraseña (al terminar, al cancelar y al salir). */
   const olvidarSecretos = () => {
     setFichero(null);
-    setContrasena('');
     setVerContrasena(false);
     setPregunta(null);
     setActuaComo('');
@@ -125,6 +126,13 @@ export default function CertificadoVerifactu({
     },
     [],
   );
+  // Y si se sale con una recarga completa (el selector de empresa, otra web...), React no
+  // desmonta nada y la página podría volver desde la caché de «Atrás» con los campos puestos.
+  useEffect(() => {
+    const alSalir = () => olvidarSecretos();
+    window.addEventListener('pagehide', alSalir);
+    return () => window.removeEventListener('pagehide', alSalir);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tras enviar, el foco va al primer error (o a la pregunta del apoderado). Solo
   // tras enviar: mientras se escribe en un campo, el foco no salta a otro.
@@ -148,6 +156,7 @@ export default function CertificadoVerifactu({
   const enviar = async (e?: FormEvent) => {
     e?.preventDefault();
     setHecho(null);
+    const contrasena = contrasenaRef.current?.value ?? '';
     const fallos: Errores = {};
     if (!fichero) fallos.certificado = 'Elige el fichero del certificado (.pfx o .p12).';
     else if (fichero.size === 0) fallos.certificado = 'El fichero está vacío: no es un certificado.';
@@ -326,7 +335,10 @@ export default function CertificadoVerifactu({
                 id={`${id}-contrasena`}
                 name="contrasena-certificado"
                 type={verContrasena ? 'text' : 'password'}
-                autoComplete="new-password"
+                // Ni «new-password» (Chrome ofrece inventar una y guardarla) ni «off» (Chrome lo ignora en las
+                // contraseñas y ofrece la de entrar en la app): con «one-time-code» Chrome y Edge no la tratan
+                // como contraseña de la web, ni para rellenarla ni para guardarla.
+                autoComplete="one-time-code"
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
@@ -336,12 +348,8 @@ export default function CertificadoVerifactu({
                 data-lpignore="true"
                 data-bwignore="true"
                 data-form-type="other"
-                value={contrasena}
                 disabled={enviando || !!pregunta}
-                onChange={(e) => {
-                  setContrasena(e.target.value);
-                  setErrores((x) => ({ ...x, contrasena: undefined, general: undefined }));
-                }}
+                onChange={() => setErrores((x) => ({ ...x, contrasena: undefined, general: undefined }))}
                 aria-invalid={errores.contrasena ? true : undefined}
                 aria-describedby={`${idAyudaContrasena}${errores.contrasena ? ` ${idErrorContrasena}` : ''}`}
                 className={`${CAMPO_BASE} min-w-0 flex-1`}
@@ -360,7 +368,7 @@ export default function CertificadoVerifactu({
               </button>
             </div>
             <p id={idAyudaContrasena} className="mt-1 text-xs text-slate-500">
-              La que pusiste al exportarlo. Se guarda cifrada en el servidor junto al certificado; el navegador no la guarda.
+              La que pusiste al exportarlo. Se guarda cifrada en el servidor junto al certificado; la app no la guarda en el navegador.
             </p>
             {errores.contrasena && (
               <p id={idErrorContrasena} className="mt-1 text-sm text-red-700">
