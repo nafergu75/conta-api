@@ -98,6 +98,11 @@ export default function CertificadoVerifactu({
   const preguntaRef = useRef<HTMLFieldSetElement>(null);
   const generalRef = useRef<HTMLDivElement>(null);
   const abrirRef = useRef<HTMLButtonElement>(null);
+  const hechoRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (hecho) hechoRef.current?.focus();
+  }, [hecho]);
 
   const mostrarFormulario = puedeEditar && !faltanDatos && (!certificado || abierto);
 
@@ -238,14 +243,17 @@ export default function CertificadoVerifactu({
         <Certificate size={20} className="shrink-0 text-slate-500" aria-hidden /> Certificado electrónico
       </h2>
 
-      <div aria-live="polite">
-        {hecho && (
-          <p className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-            <CheckCircle size={18} className="mt-0.5 shrink-0" aria-hidden />
-            <span>{hecho}</span>
-          </p>
-        )}
-      </div>
+      {/* Tras subir, sustituir o borrar, el foco va a este mensaje: el formulario o el botón pulsado ya no están. */}
+      {hecho && (
+        <p
+          ref={hechoRef}
+          tabIndex={-1}
+          className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+        >
+          <CheckCircle size={18} className="mt-0.5 shrink-0" aria-hidden />
+          <span>{hecho}</span>
+        </p>
+      )}
 
       {certificado ? (
         <FichaCertificado certificado={certificado} copiada={copiada} onCopiar={copiarHuella} />
@@ -554,7 +562,7 @@ function FichaCertificado({ certificado: c, copiada, onCopiar }: { certificado: 
         </Dato>
         <Dato titulo="Subido">
           {fechaHoraEspana(c.subidoEn)}
-          {c.subidoPor && <span className="break-all"> por {c.subidoPor}</span>}
+          {c.subidoPor && <span className="break-words"> por {c.subidoPor}</span>}
         </Dato>
       </dl>
     </div>
