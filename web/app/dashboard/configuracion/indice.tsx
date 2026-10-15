@@ -14,6 +14,7 @@ import {
   ListNumbers,
   Percent,
   Receipt,
+  SealCheck,
   UserCircle,
   UsersThree,
 } from '@phosphor-icons/react';
@@ -48,6 +49,8 @@ function entradasVisibles(ctx: ReturnType<typeof useConfiguracion>): EntradaIndi
     { etiqueta: 'Facturación', href: `${BASE}/facturacion`, icono: Receipt, visible: puedeVer(user, 'facturacion') },
     // Solo empresas establecidas en España (modelos de la AEAT).
     { etiqueta: 'Impuestos', href: `${BASE}/impuestos`, icono: Percent, visible: puedeVer(user, 'impuestos') && espanola !== false },
+    // VERI*FACTU: certificado y prueba de conexión con la AEAT (administrador de la empresa; solo empresas españolas).
+    { etiqueta: 'VERI*FACTU', href: `${BASE}/verifactu`, icono: SealCheck, visible: puedeVer(user, 'verifactu') && espanola !== false },
     {
       etiqueta: 'Cuentas bancarias',
       href: '/dashboard/tesoreria/cuentas',
