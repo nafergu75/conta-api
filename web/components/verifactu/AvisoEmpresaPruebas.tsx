@@ -9,7 +9,7 @@ const TEXTO: Record<DondeAvisoPruebas, string> = {
   configuracion: 'Sus facturas solo van al entorno de pruebas de la AEAT y no tienen validez.',
   lista: 'Las facturas de esta empresa solo van al entorno de pruebas de la AEAT y no tienen validez. No se las entregues a ningún cliente.',
   formulario: 'Esta factura solo irá al entorno de pruebas de la AEAT y no tendrá validez. No se la entregues a ningún cliente.',
-  factura: 'Esta factura es de pruebas: no tiene validez y su PDF lleva la marca «PRUEBAS – SIN VALIDEZ».',
+  factura: 'Esta factura es de pruebas y no tiene validez. No se la entregues a ningún cliente.',
 };
 
 /**
