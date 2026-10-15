@@ -99,7 +99,8 @@ export default function ChecklistVerifactu({
                   {p.cumplido ? 'Hecho' : 'Pendiente'}
                 </span>
               </p>
-              {p.detalle && <p className="text-slate-600">{p.detalle}</p>}
+              {/* «Pendiente.» a secas ya lo dice la etiqueta. */}
+              {p.detalle && p.detalle !== 'Pendiente.' && <p className="text-slate-600">{p.detalle}</p>}
             </div>
           </li>
         ))}
