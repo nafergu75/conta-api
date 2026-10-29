@@ -54,6 +54,7 @@ import {
   paraEditar,
   problemaTextoAdicional,
   resumenEnvases,
+  textoDestinoProforma,
 } from '@/lib/plantillasFactura';
 import {
   anuladaEntera,
@@ -87,8 +88,12 @@ import {
  * corrigen con una rectificativa (como exige Verifactu).
  *
  * Con ?tipo=proforma (o al editar una proforma pendiente) es el formulario de
- * la factura proforma: mismo documento, numerado en la serie P al guardarlo y
- * sin efectos fiscales. Solo tiene "Guardar proforma".
+ * la factura proforma: mismo documento, numerado al guardarlo en la serie de
+ * proformas elegida y sin efectos fiscales. Solo tiene "Guardar proforma". Las
+ * series PA (envases), PB (cerámica) y PC (servicios) tienen la plantilla de la
+ * A, la B y la C, y al pasar la proforma a factura (desde su ficha) va a esa
+ * serie; la predeterminada sale elegida al entrar. Una proforma guardada no
+ * cambia de serie.
  *
  * Moneda: EUR o USD. En otra moneda que la de la contabilidad se propone el
  * tipo de referencia del BCE (editable); el definitivo se fija al emitir.
@@ -112,8 +117,8 @@ import {
  * lo demás se hace desde la ficha (ver RectificativaServidorAnterior).
  *
  * Plantilla (Configuración > Series): la de la serie elegida (la proforma, la
- * de su serie P; una rectificativa de una factura de la app, la de esa
- * factura). Con la plantilla A (envases) las líneas llevan packs, uds, kg de
+ * de su serie de proformas; una rectificativa de una factura de la app, la de
+ * esa factura). Con la plantilla A (envases) las líneas llevan packs, uds, kg de
  * plástico, IEEPNR y texto adicional (LineasEnvases), sin descuento, con el
  * resumen y el peso bruto (ResumenEnvases), y el IVA se calcula por tipo. Con
  * la plantilla B (cerámica), la obra, las líneas con palets, cajas, m², piezas,
@@ -121,9 +126,9 @@ import {
  * (LineasCeramica), sin descuento, con los totales y los pesos neto y bruto
  * (ResumenCeramica), y el IVA por tipo. Con las demás, la tabla de siempre.
  * Las observaciones por defecto de la serie salen escritas en una factura nueva
- * mientras no se toquen. Si la serie A o la B usa la estándar porque su casilla
- * de Configuración > Facturación está sin marcar, un aviso discreto encima de
- * las líneas lo dice (AvisoPlantillaSerie).
+ * mientras no se toquen. Si la serie A o la B (o la PA o la PB) usa la
+ * estándar porque su casilla de Configuración > Facturación está sin marcar,
+ * un aviso discreto encima de las líneas lo dice (AvisoPlantillaSerie).
  */
 
 interface Cliente {
@@ -596,7 +601,13 @@ function FormularioFactura() {
   // Plantilla con la que se guardó el borrador o la proforma que se edita (null: alta nueva).
   const [plantillaGuardada, setPlantillaGuardada] = useState<string | null>(null);
   const [ajustesIeepnr, setAjustesIeepnr] = useState<{ repercute: boolean; porKg: number }>({ repercute: false, porKg: 0.45 });
+  // Proforma: sus series (PA, PB, PC… con su plantilla), si ya se han leído, el error al leerlas y, en una
+  // nueva, la elegida en el desplegable ('' = la predeterminada).
   const [seriesProforma, setSeriesProforma] = useState<Serie[]>([]);
+  const [seriesProformaCargadas, setSeriesProformaCargadas] = useState(false);
+  const [errorSeriesProforma, setErrorSeriesProforma] = useState('');
+  const [vueltaSeriesProforma, setVueltaSeriesProforma] = useState(0);
+  const [serieProformaElegida, setSerieProformaElegida] = useState('');
   const [lineas, setLineas] = useState<Linea[]>([lineaVacia()]);
   // Rectificativa: las líneas se proponen desde la original mientras no se hayan tocado a mano;
   // si ya se tocaron, la propuesta nueva se ofrece con un botón.
@@ -661,15 +672,22 @@ function FormularioFactura() {
   // Tipo que se revisa: el R que sale del motivo (sin motivo todavía, el habitual).
   const tipoFacturaEfectivo = esRect ? (tipoR ?? (ticket ? 'R5' : 'R1')) : tipoFactura;
 
-  // Plantilla de la factura, como la fija el servidor: una rectificativa de una factura de la app, la de
-  // esa factura; la proforma, la de su serie P; si no, la de la serie elegida (la de rectificativas en una
-  // rectificativa). Sin el dato (servidor anterior), la estándar.
-  const serieProforma = esProforma
-    ? (borradorId ? seriesProforma.find((s) => s.codigo === serie) : undefined) ?? seriesProforma.find((s) => s.activa && s.porDefecto) ?? seriesProforma.find((s) => s.activa)
-    : undefined;
-  // La serie elegida (la P en una proforma, la de rectificativas en una rectificativa).
+  // Proforma: las series activas que se ofrecen en una nueva, y su serie. En una nueva, la elegida en el
+  // desplegable (al entrar, la predeterminada); al editarla, la suya (una proforma no cambia de serie).
+  const seriesProformaActivas = seriesProforma.filter((s) => s.activa);
+  const codigoProforma = borradorId
+    ? serie
+    : serieProformaElegida || ((seriesProformaActivas.find((s) => s.porDefecto) ?? seriesProformaActivas[0])?.codigo ?? '');
+  const serieProforma = esProforma ? seriesProforma.find((s) => s.codigo === codigoProforma) : undefined;
+  // La serie elegida (la de proformas en una proforma, la de rectificativas en una rectificativa).
   const serieActual = esProforma ? serieProforma : esRect ? (seriesRect ?? []).find((s) => s.codigo === serieRect) : series.find((s) => s.codigo === serie);
-  const plantilla = normalizarPlantilla(esRect && conOriginalApp ? datosPrincipal?.original.plantillaId : serieActual?.plantilla);
+  // Plantilla de la factura, como la fija el servidor: una rectificativa de una factura de la app, la de
+  // esa factura; si no, la de la serie elegida (la de proformas en una proforma, la de rectificativas en una
+  // rectificativa). Una proforma guardada, mientras no llegan sus series (o si no se pueden leer), la suya.
+  // Sin el dato (servidor anterior), la estándar.
+  const plantilla = normalizarPlantilla(
+    esRect && conOriginalApp ? datosPrincipal?.original.plantillaId : esProforma && borradorId && !serieProforma ? plantillaGuardada : serieActual?.plantilla,
+  );
   const envases = admiteEnvases(plantilla);
   // Plantilla B (cerámica): obra, palets, cajas, m², piezas, pesos y cargo de palets.
   const ceramica = admiteCeramica(plantilla);
@@ -801,17 +819,22 @@ function FormularioFactura() {
     })();
   }, [borradorId, router]);
 
-  // Proforma: su plantilla es la de su serie P (Configuración > Series).
+  // Proforma: sus series (PA, PB, PC…); cada una con su plantilla (Configuración > Series).
   useEffect(() => {
     if (!esProforma) return;
     let vivo = true;
+    setErrorSeriesProforma('');
     apiFetch<Serie[]>(companyPath('/series?tipoDocumento=PROFORMA'))
-      .then((l) => vivo && setSeriesProforma(Array.isArray(l) ? l : []))
-      .catch(() => vivo && setSeriesProforma([]));
+      .then((l) => {
+        if (!vivo) return;
+        setSeriesProforma(Array.isArray(l) ? l : []);
+        setSeriesProformaCargadas(true);
+      })
+      .catch((e) => vivo && setErrorSeriesProforma(errorMessage(e)));
     return () => {
       vivo = false;
     };
-  }, [esProforma]);
+  }, [esProforma, vueltaSeriesProforma]);
 
   // Plantilla B: una rectificativa de una factura de la app propone la obra de esa factura.
   const obraOriginal = datosPrincipal?.original.obra ?? '';
@@ -1507,8 +1530,8 @@ function FormularioFactura() {
     }
     return {
       customer: { id: clienteId },
-      // La proforma va siempre en su serie de proformas (la pone el servidor).
-      serie: esProforma ? undefined : serie,
+      // Proforma nueva: la serie de proformas elegida. Una guardada no cambia de serie (no se manda).
+      serie: esProforma ? (borradorId ? undefined : codigoProforma || undefined) : serie,
       tipoFactura,
       formaPago,
       fechaEmision,
@@ -1567,6 +1590,18 @@ function FormularioFactura() {
     }
     if (!clienteId) return falla('Elige el cliente.', 'customer');
     if (!serie && !esProforma && !esRect) return falla('Elige la serie.', 'serie');
+    if (esProforma && !borradorId) {
+      if (errorSeriesProforma) return falla(`No se han podido cargar las series de proformas: ${errorSeriesProforma}`, 'serie');
+      if (!seriesProformaCargadas) return falla('Espera un momento: se están cargando las series de proformas.', 'serie');
+      if (!codigoProforma) {
+        return falla(
+          seriesProforma.length
+            ? 'Las series de proformas están desactivadas. Activa una en Configuración > Series.'
+            : 'No hay ninguna serie de proformas. Crea una en Configuración > Series.',
+          'serie',
+        );
+      }
+    }
     if (esRect && errorSeriesRect) return falla(`No se han podido cargar las series de rectificativas: ${errorSeriesRect}`, 'serie');
     if (esRect && !seriesRect) return falla('Espera un momento: se están cargando las series de rectificativas.', 'serie');
     if (esRect && ticket && guardadoEnLaR && !serieRect) return falla(TEXTO_BORRADOR_SIN_TICKETS, 'serie');
@@ -1970,7 +2005,7 @@ function FormularioFactura() {
         <Tooltip
           text={
             esProforma
-              ? 'La proforma recibe su número P al guardarla. No es una factura: no cuenta para el IVA ni la contabilidad. Si el cliente la acepta, pásala a factura desde su ficha.'
+              ? 'La proforma recibe el número de su serie al guardarla. Las series PA, PB y PC llevan las columnas de las facturas A, B y C, y al pasar la proforma a factura va a esa serie. No es una factura: no cuenta para el IVA ni la contabilidad. Si el cliente la acepta, pásala a factura desde su ficha.'
               : esRect
                 ? 'Guárdala como borrador mientras la preparas. Al emitirla recibe el siguiente número de la serie de rectificativas y ya no se puede cambiar.'
                 : 'Guarda como borrador mientras la preparas. Al pasarla a factura recibe el siguiente número de la serie y ya no se puede cambiar.'
@@ -2225,9 +2260,51 @@ function FormularioFactura() {
               </select>
             )
           ) : esProforma ? (
-            <p id="serie" className={`${campo} bg-slate-50 text-slate-600`}>
-              {numeroProforma ? `Proforma ${numeroProforma}` : 'Proformas (P): el número se asigna al guardar'}
-            </p>
+            borradorId ? (
+              // Una proforma guardada no cambia de serie.
+              <p id="serie" tabIndex={-1} className={`${campo} bg-slate-50 text-slate-600`}>
+                {numeroProforma ? `Proforma ${numeroProforma}` : `Serie ${serie}`}
+                {serieProforma?.descripcion ? ` · ${serieProforma.descripcion}` : ''}
+              </p>
+            ) : errorSeriesProforma ? (
+              <p id="serie" tabIndex={-1} role="alert" className="mt-1 rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-700">
+                No se han podido cargar las series de proformas: {errorSeriesProforma}{' '}
+                <button type="button" className="font-medium underline" onClick={() => setVueltaSeriesProforma((n) => n + 1)}>
+                  Reintentar
+                </button>
+              </p>
+            ) : !seriesProformaCargadas ? (
+              <p id="serie" className={`${campo} bg-slate-50 text-slate-500`}>
+                Cargando…
+              </p>
+            ) : seriesProformaActivas.length === 0 ? (
+              <p id="serie" tabIndex={-1} className="mt-1 rounded-lg border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900">
+                {seriesProforma.length ? 'Las series de proformas están desactivadas.' : 'No hay ninguna serie de proformas.'}{' '}
+                <Link href="/dashboard/configuracion/series" className="font-medium underline">
+                  {seriesProforma.length ? 'Activa una en Configuración' : 'Crea una en Configuración'}
+                </Link>
+                .
+              </p>
+            ) : (
+              <select
+                id="serie"
+                className={campo}
+                value={codigoProforma}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  // Cada serie tiene su plantilla: lo que la nueva no lleva se pregunta antes de cambiar.
+                  if (confirmarPlantilla(seriesProforma.find((s) => s.codigo === v)?.plantilla)) setSerieProformaElegida(v);
+                }}
+                {...marca('serie')}
+                aria-describedby={[marca('serie')['aria-describedby'], 'serie-destino'].filter(Boolean).join(' ')}
+              >
+                {seriesProformaActivas.map((s) => (
+                  <option key={s.id} value={s.codigo}>
+                    {s.codigo} — {s.descripcion}
+                  </option>
+                ))}
+              </select>
+            )
           ) : series.length === 0 && !cargando ? (
             <p id="serie" className="mt-1 rounded-lg border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900">
               No hay ninguna serie de facturas activa.{' '}
@@ -2273,6 +2350,12 @@ function FormularioFactura() {
           {esRect && (
             <p className="mt-1 text-xs text-slate-500">
               {ticket ? 'Solo series de rectificativas de tickets.' : 'Solo series de rectificativas, nunca una de facturas.'}
+            </p>
+          )}
+          {/* PA, PB y PC pasan a factura en la A, la B y la C; las demás series de proformas, en la predeterminada. */}
+          {esProforma && codigoProforma && (
+            <p id="serie-destino" className="mt-1 text-xs text-slate-500">
+              Al pasarla a factura irá a {textoDestinoProforma(codigoProforma)}.
             </p>
           )}
         </div>
@@ -2563,8 +2646,10 @@ function FormularioFactura() {
             </button>
           </div>
         </div>
-        {/* La serie A o la B con la estándar porque su casilla está sin marcar: qué marcar para tener sus columnas. */}
-        {!esRect && serieActual && <AvisoPlantillaSerie key={serieActual.codigo} codigo={serieActual.codigo} motivo={serieActual.motivoPlantilla} />}
+        {/* La serie A o la B (la PA o la PB) con la estándar porque su casilla está sin marcar: qué marcar para tener sus columnas. */}
+        {!esRect && serieActual && (
+          <AvisoPlantillaSerie key={serieActual.codigo} codigo={serieActual.codigo} motivo={serieActual.motivoPlantilla} proforma={esProforma} />
+        )}
         {error && errorVf?.campo === 'lineas' && (
           <p aria-hidden="true" className="border-b border-slate-100 px-5 py-2 text-sm text-red-700">
             {error}
