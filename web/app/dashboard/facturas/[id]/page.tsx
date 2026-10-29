@@ -7,7 +7,7 @@ import { ArrowLeft, Copy, FilePdf, PencilSimple, Prohibit, Receipt, Trash, Warni
 import ContabilizarButton from '@/components/ContabilizarButton';
 import { AvisosFactura, esAvisoDeLaFicha } from './AvisosFactura';
 import CobrosFactura from '@/components/CobrosFactura';
-import { apiDownload, apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { apiDownload, ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getCompanyId, getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte, NOMBRE_MONEDA, parseTipo, textoTipo, tipoParaEditar } from '@/lib/moneda';
 import { conDevengoFuera, conNombreNumeroFiscal, ETIQUETA_CORTA, ETIQUETA_LARGA, nombrePais } from '@/lib/fiscal';
@@ -24,7 +24,18 @@ import {
   type TipoRectificativaVenta,
 } from '@/lib/rectificativasVenta';
 import { ModalRectificativaAnterior } from '@/components/ventas/RectificativaServidorAnterior';
-import { admiteCeramica, admiteEnvases, formatoCantidad, formatoPrecio, resumenEnvases, type ResumenEnvases } from '@/lib/plantillasFactura';
+import {
+  admiteCeramica,
+  admiteEnvases,
+  CODIGOS_SIN_SERIE_DESTINO,
+  formatoCantidad,
+  formatoPrecio,
+  normalizarPlantilla,
+  resumenEnvases,
+  RUTA_AJUSTES_FACTURACION,
+  textoDestinoProforma,
+  type ResumenEnvases,
+} from '@/lib/plantillasFactura';
 import { NOMBRE_UNIDAD_PRECIO, resumenCeramica, type ResumenCeramica, type UnidadPrecio } from '@/lib/ceramica';
 
 interface Linea {
@@ -200,6 +211,19 @@ const FORMA_PAGO: Record<string, string> = {
 const boton =
   'inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50';
 
+/**
+ * La proforma no ha pasado a factura porque su serie de facturas (la A de una
+ * PA, la B de una PB o la C de una PC) no existe, está desactivada o su
+ * plantilla no admite lo que trae (400 SIN_SERIE_*): junto al texto del
+ * servidor, el enlace a las series y, si el texto lo pide, a Facturación.
+ * null con cualquier otro error.
+ */
+function errorDeSerieDestino(e: unknown): { facturacion: boolean } | null {
+  const d = e instanceof ApiError && e.detalles && typeof e.detalles === 'object' ? (e.detalles as { codigo?: unknown }) : null;
+  if (!d || !(CODIGOS_SIN_SERIE_DESTINO as readonly unknown[]).includes(d.codigo)) return null;
+  return { facturacion: /Configuración > Facturación/.test(errorMessage(e)) };
+}
+
 export default function FacturaDetallePage() {
   const router = useRouter();
   const id = useParams().id as string;
@@ -213,6 +237,8 @@ export default function FacturaDetallePage() {
   const [cargando, setCargando] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
+  // El último error es que la serie de facturas de la proforma no está lista: con los enlaces para arreglarlo.
+  const [errorSerie, setErrorSerie] = useState<{ facturacion: boolean } | null>(null);
   // El último error, si es de VERI*FACTU (422 VERIFACTU_* al emitir, 409 de una factura registrada): con su salida al lado.
   const [errorVf, setErrorVf] = useState<ErrorVerifactu | null>(null);
   const [aviso, setAviso] = useState('');
@@ -280,6 +306,7 @@ export default function FacturaDetallePage() {
     setOcupado(true);
     setError('');
     setErrorVf(null);
+    setErrorSerie(null);
     setAviso('');
     try {
       await fn();
@@ -287,6 +314,7 @@ export default function FacturaDetallePage() {
     } catch (e) {
       setError(errorMessage(e));
       setErrorVf(errorVerifactu(e, { esRect: factura?.esRectificativa }));
+      setErrorSerie(errorDeSerieDestino(e));
     } finally {
       setOcupado(false);
     }
@@ -494,11 +522,15 @@ export default function FacturaDetallePage() {
       }
     });
 
-  // Proforma aceptada por el cliente: se crea un borrador de factura con sus datos.
+  // Proforma aceptada por el cliente: se crea un borrador de factura con sus datos, en la serie A, B o C si
+  // es una PA, PB o PC (con las columnas de su plantilla), o en la predeterminada si es de otra serie.
   const pasarProformaAFactura = () => {
+    const plantillaProforma = normalizarPlantilla(factura.plantillaId);
+    const columnas =
+      plantillaProforma === 'A' ? ', con sus packs, kg de plástico e IEEPNR,' : plantillaProforma === 'B' ? ', con sus palets, cajas, m², obra y pesos,' : '';
     if (
       !window.confirm(
-        `Se creará un borrador de factura con los datos de la proforma ${factura.numeroCompleto} y la proforma quedará aceptada.\n\n` +
+        `Se creará un borrador de factura en ${textoDestinoProforma(factura.serie)} con los datos de la proforma ${factura.numeroCompleto}${columnas} y la proforma quedará aceptada.\n\n` +
           'Podrás revisarlo antes de pasarlo a factura definitiva. ¿Continuar?',
       )
     ) {
@@ -573,7 +605,27 @@ export default function FacturaDetallePage() {
           fmt={fmtCuenta}
         />
       ) : (
-        error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
+        error && (
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            {error}
+            {errorSerie && (
+              <>
+                {' '}
+                <Link href="/dashboard/configuracion/series" className="whitespace-nowrap font-medium underline">
+                  Ir a Configuración &gt; Series
+                </Link>
+                {errorSerie.facturacion && (
+                  <>
+                    {' · '}
+                    <Link href={RUTA_AJUSTES_FACTURACION} className="whitespace-nowrap font-medium underline">
+                      Ir a Configuración &gt; Facturación
+                    </Link>
+                  </>
+                )}
+              </>
+            )}
+          </p>
+        )
       )}
       {aviso && <p role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">{aviso}</p>}
       {sinAsiento && esFinal && (
@@ -683,6 +735,7 @@ export default function FacturaDetallePage() {
       {esProforma && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
           Factura proforma: documento sin validez fiscal. No cuenta para el IVA, los informes ni la contabilidad, y no admite cobros.
+          {proformaPendiente && <> Al pasarla a factura irá a {textoDestinoProforma(factura.serie)}.</>}
           {factura.estado === 'ACEPTADA' && factura.facturaGeneradaId && (
             <>
               {' '}Ya se pasó a factura:{' '}
