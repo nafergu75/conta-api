@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ListNumbers, PencilSimple, Plus, Star } from '@phosphor-icons/react';
+import { ListNumbers, PencilSimple, Plus, Star, WarningCircle } from '@phosphor-icons/react';
 import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
 import { servidorConRectificativasNuevas } from '@/lib/rectificativasVenta';
 import { claseBoton, claseBotonSecundario, claseCampo, puedeEditar, puedeVer, QUIEN_EDITA, type SerieConfig } from '@/lib/configuracion';
@@ -13,6 +13,7 @@ import {
   normalizarPlantilla,
   plantillaPorCasilla,
   RUTA_AJUSTES_FACTURACION,
+  serieFacturaDeProforma,
   textoMotivoPlantilla,
   type PlantillaCatalogo,
   useCatalogoPlantillas,
@@ -32,6 +33,12 @@ import { useConfiguracion } from '../contexto';
  * Cambiarlas vale para lo que se cree o se guarde después: las facturas ya
  * emitidas conservan lo suyo. Toda empresa tiene la serie C (servicios), y la
  * B se crea sola al marcar «Vendo cerámica» en Configuración > Facturación.
+ * Las proformas tienen las mismas tres: PA (envases) como la A, PB (cerámica)
+ * como la B y PC (servicios) como la C, y al pasarlas a factura van a la A, la
+ * B o la C. La PC se crea siempre (en las empresas nuevas es la predeterminada),
+ * la PB con «Vendo cerámica» y la PA con «Repercuto el IEEPNR». Si la
+ * predeterminada de proformas sigue siendo una de antes (la P) con proformas
+ * guardadas, se avisa en su sección (AvisoProformasAntiguas).
  * Cada serie dice qué plantilla usa y por qué (elegida, por su código o por una
  * casilla de Facturación), con el enlace a la casilla si está sin marcar.
  * Ver: ventas:read o contabilidad:read; cambiar: ventas:write.
@@ -40,8 +47,9 @@ import { useConfiguracion } from '../contexto';
 /**
  * Plantilla automática de una serie, como el servidor: la que el catálogo dice
  * que usa ese código (seriesAutomaticas: la A en la serie A si la empresa
- * repercute el IEEPNR, la B en la B si vende cerámica y la C en la C); en las demás, la
- * estándar. Un servidor anterior solo marca la de la serie A. Una serie ya
+ * repercute el IEEPNR, la B en la B si vende cerámica y la C en la C, y lo
+ * mismo en las proformas PA, PB y PC); en las demás, la estándar. Un
+ * servidor anterior solo marca la de la serie A. Una serie ya
  * guardada sin plantilla elegida trae la suya (`efectiva`).
  */
 function plantillaAutomatica(codigo: string, catalogo: PlantillaCatalogo[] | null, efectiva?: string): string {
@@ -54,17 +62,22 @@ function plantillaAutomatica(codigo: string, catalogo: PlantillaCatalogo[] | nul
 
 /**
  * Qué hace la automática con este código (para la ayuda del desplegable): la A
- * y la B dependen de una casilla de Configuración > Facturación (solo en una
- * empresa española: si el catálogo no deja usar la A, la automática es la estándar).
+ * y la B (y la PA y la PB de proformas) dependen de una casilla de
+ * Configuración > Facturación (solo en una empresa española: si el catálogo no
+ * deja usar la A, la automática es la estándar). La PC, como la C.
  */
 function ayudaAutomatica(codigo: string, catalogo: PlantillaCatalogo[]): string {
   const c = codigo.trim().toUpperCase();
+  const comoFactura = serieFacturaDeProforma(c) ?? c;
   const espanola = catalogo.find((p) => p.id === 'A')?.disponible !== false;
-  if (c === 'A' && espanola) return `Automática: la plantilla A si marcas «${CASILLA_IEEPNR}» en Configuración > Facturación; si no, la estándar`;
-  if (c === 'B' && espanola) return `Automática: la plantilla B si marcas «${CASILLA_CERAMICA}» en Configuración > Facturación; si no, la estándar`;
-  if (c === 'C') return 'Automática: la plantilla C (servicios)';
+  if (comoFactura === 'A' && espanola) return `Automática: la plantilla A si marcas «${CASILLA_IEEPNR}» en Configuración > Facturación; si no, la estándar`;
+  if (comoFactura === 'B' && espanola) return `Automática: la plantilla B si marcas «${CASILLA_CERAMICA}» en Configuración > Facturación; si no, la estándar`;
+  if (comoFactura === 'C') return 'Automática: la plantilla C (servicios)';
   return 'Automática: la estándar';
 }
+
+/** Las series de proformas que usan las plantillas de las facturas A, B y C, en ese orden. */
+const SERIES_PROFORMA_CON_PLANTILLA = ['PA', 'PB', 'PC'] as const;
 
 /** Por qué no se puede elegir una plantilla del catálogo. */
 const motivoNoDisponible = (p: PlantillaCatalogo) => (p.disenada === false ? ' (aún sin diseño)' : ' (solo empresas españolas)');
@@ -85,7 +98,12 @@ const TIPOS: Array<{ tipo: string; titulo: string; ayuda: string }> = [
     titulo: 'Rectificativas de tickets',
     ayuda: 'Para corregir tickets y facturas simplificadas: la ley pide una serie distinta de la de rectificativas.',
   },
-  { tipo: 'PROFORMA', titulo: 'Proformas', ayuda: 'Presupuestos con forma de factura: no cuentan para nada fiscal.' },
+  {
+    tipo: 'PROFORMA',
+    titulo: 'Proformas',
+    ayuda:
+      'Presupuestos con forma de factura: no cuentan para nada fiscal. PA (envases), PB (cerámica) y PC (servicios) usan la plantilla de la A, la B y la C, y al pasarlas a factura van a esa serie.',
+  },
 ];
 
 const CODIGO_RE = /^[A-Z0-9-]{1,10}$/;
@@ -207,6 +225,8 @@ export default function SeriesPage() {
                     />
                   )}
 
+                  {tipo === 'PROFORMA' && <AvisoProformasAntiguas series={delTipo} editar={editar} />}
+
                   {delTipo.length === 0 ? (
                     <p className="px-4 py-4 text-sm text-slate-600 md:px-5">
                       {tipo === 'RECTIFICATIVA_SIMPLIFICADA'
@@ -249,7 +269,7 @@ export default function SeriesPage() {
                                 {s.plantilla !== undefined && (
                                   <>
                                     {' '}· Plantilla: <span className="font-medium text-slate-700">{nombrePlantilla(s.plantilla, catalogo)}</span> (
-                                    {textoMotivoPlantilla(s.motivoPlantilla, !!s.plantillaElegida)})
+                                    {textoMotivoPlantilla(s.motivoPlantilla, !!s.plantillaElegida, s.codigo)})
                                   </>
                                 )}
                                 {s.observacionesDefecto && ' · Con observaciones por defecto'}
@@ -310,6 +330,27 @@ export default function SeriesPage() {
         </>
       )}
     </>
+  );
+}
+
+/**
+ * Empresa de antes de PA, PB y PC: su predeterminada de proformas sigue siendo
+ * otra (la P), porque ya tenía proformas, y existe la PC. Dice que las nuevas
+ * siguen saliendo en esa y cómo usar los modelos nuevos. Si no, no sale.
+ */
+function AvisoProformasAntiguas({ series, editar }: { series: SerieConfig[]; editar: boolean }) {
+  const predeterminada = series.find((s) => s.porDefecto && s.activa);
+  const nuevas = SERIES_PROFORMA_CON_PLANTILLA.filter((c) => series.some((s) => s.codigo === c && s.activa));
+  if (!predeterminada || predeterminada.documentos === 0 || serieFacturaDeProforma(predeterminada.codigo) || !nuevas.includes('PC')) return null;
+  const lista = nuevas.length === 1 ? nuevas[0] : `${nuevas.slice(0, -1).join(', ')} o ${nuevas[nuevas.length - 1]}`;
+  return (
+    <div role="note" className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 md:px-5">
+      <WarningCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <p className="min-w-0">
+        Tus proformas nuevas siguen saliendo por defecto en la serie {predeterminada.codigo}, que ya tiene proformas. Para hacerlas con los modelos nuevos,
+        elige {lista} al crearlas{editar ? ', o marca aquí la PC como predeterminada' : ''}.
+      </p>
+    </div>
   );
 }
 
