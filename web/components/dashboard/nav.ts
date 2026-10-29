@@ -81,7 +81,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Proformas',
         slug: 'proformas',
         description:
-          'Facturas proforma (series PA, PB y PC, con los modelos de las facturas A, B y C): se guardan sin contabilizarse y, si el cliente las acepta, se pasan a factura en su serie.',
+          'Facturas proforma (serie PC y, si las tienes, PA y PB, con los modelos de las facturas C, A y B): se guardan sin contabilizarse y, si el cliente las acepta, se pasan a factura en su serie.',
         implemented: true,
         endpoints: [
           'GET /companies/:id/income-invoices?estadoDocumento=PROFORMA',
