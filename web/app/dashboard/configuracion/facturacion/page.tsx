@@ -35,8 +35,11 @@ import ImagenPlantilla from '@/components/configuracion/ImagenPlantilla';
  * ingresos del cargo de palets de madera, el logo de la marca y el sello.
  * Al guardar con «Vendo cerámica» marcada, el servidor crea la serie B si no
  * existe; si existe y no puede usar la B, lo avisa (serieCeramica.aviso).
+ * También crea las series de proformas: la PB (cerámica) con «Vendo
+ * cerámica» y la PA (envases) con «Repercuto el IEEPNR»; la respuesta no dice
+ * nada de ellas, así que se leen aparte (GET /series?tipoDocumento=PROFORMA).
  * Bajo cada casilla se explica qué cambia, y tras guardar se dice cómo han
- * quedado las series A y B (GET /series).
+ * quedado las series A y B y las proformas PA y PB (GET /series).
  * Ver: ventas:read o contabilidad:read; cambiar: ventas:write.
  */
 
@@ -138,6 +141,29 @@ function textoSerieB(antes: boolean, despues: AjustesFacturacion, b: SerieConfig
   return 'La serie B vuelve a la plantilla estándar. No se ha borrado ni desactivado.';
 }
 
+/**
+ * Cómo queda la serie de proformas PA (envases) o PB (cerámica) tras cambiar
+ * su casilla: con la serie de la lista de proformas (null si no se pudo leer
+ * la lista; undefined si no está, porque su código ya lo usa una serie de otro
+ * tipo y el servidor no la ha podido crear). '' si no hay nada que decir.
+ */
+function textoSerieProforma(codigo: 'PA' | 'PB', s: SerieConfig | null | undefined, marcada: boolean): string {
+  if (s === null) return '';
+  const plantilla = codigo === 'PA' ? 'A' : 'B';
+  const que = codigo === 'PA' ? 'envases' : 'cerámica';
+  if (!marcada) {
+    if (!s || s.motivoPlantilla === 'elegida') return '';
+    return `La serie ${codigo} de proformas vuelve también a la plantilla estándar. No se ha borrado ni desactivado.`;
+  }
+  if (!s) {
+    return `No se ha podido crear la serie ${codigo} de proformas porque ese código ya lo usa otra serie. Para hacer proformas de ${que}, crea en Configuración > Series una serie de proformas y elígele la plantilla ${plantilla}.`;
+  }
+  if (s.motivoPlantilla === 'elegida' && normalizarPlantilla(s.plantilla) !== plantilla) {
+    return `La serie ${codigo} de proformas tiene elegida la ${NOMBRE_PLANTILLA[normalizarPlantilla(s.plantilla)]} en Configuración > Series y sigue con esa.`;
+  }
+  return `Las proformas de ${que} van en la serie ${codigo}, con la plantilla ${plantilla}.${s.activa ? '' : ' Está desactivada: actívala en Configuración > Series para usarla.'}`;
+}
+
 /** Aviso de la serie B (desactivada, histórica del lector, de otro tipo o con otra plantilla), con el enlace a las series. */
 function AvisoSerieB({ texto, anunciar = false }: { texto: string; anunciar?: boolean }) {
   return (
@@ -173,8 +199,8 @@ function EstadoSerieB({
     return (
       <p className="text-sm font-medium text-slate-700">
         {marcada
-          ? 'Al guardar se crea la serie B, si no la tienes.'
-          : 'Al guardar, la serie B vuelve a la plantilla estándar, salvo que tenga otra elegida en Configuración > Series. No se borra ni se desactiva.'}
+          ? 'Al guardar se crean la serie B y la PB de proformas, si no las tienes.'
+          : 'Al guardar, la serie B y la PB de proformas vuelven a la plantilla estándar, salvo que tengan otra elegida en Configuración > Series. No se borran ni se desactivan.'}
       </p>
     );
   }
@@ -269,15 +295,25 @@ export default function FacturacionPage() {
           ...(conVendeCeramica ? { vendeCeramica: form.vendeCeramica } : {}),
         }),
       });
-      // Cómo han quedado las series A y B, si ha cambiado alguna casilla (o se ha creado la B).
+      // Cómo han quedado las series A y B y las proformas PA y PB, si ha cambiado alguna casilla (o se ha creado la B).
       const cambiaA = conIeepnr && form.ieepnrRepercute !== ajustes.ieepnrRepercute;
       const cambiaB = conVendeCeramica && (form.vendeCeramica !== ajustes.vendeCeramica || a.serieCeramica?.estado === 'creada');
-      const series =
-        cambiaA || cambiaB ? await apiFetch<SerieConfig[]>(companyPath('/series?tipoDocumento=FACTURA')).catch(() => null) : null;
+      const [series, proformas] =
+        cambiaA || cambiaB
+          ? await Promise.all([
+              apiFetch<SerieConfig[]>(companyPath('/series?tipoDocumento=FACTURA')).catch(() => null),
+              apiFetch<SerieConfig[]>(companyPath('/series?tipoDocumento=PROFORMA')).catch(() => null),
+            ])
+          : [null, null];
       const serie = (codigo: string) => (series ? series.find((x) => x.codigo === codigo) : null);
+      const proforma = (codigo: string) => (proformas ? proformas.find((x) => x.codigo === codigo) : null);
+      // Un servidor anterior a PA, PB y PC no las crea: entonces no se dice nada de ellas.
+      const conProformasPabc = !!proformas?.some((x) => x.codigo === 'PC');
       const frases: ReactNode[] = ['Guardado. Las facturas nuevas usarán estos valores; las ya emitidas no cambian.'];
       if (cambiaA) frases.push(textoSerieA(serie('A'), form.ieepnrRepercute));
+      if (cambiaA && conProformasPabc) frases.push(textoSerieProforma('PA', proforma('PA'), form.ieepnrRepercute));
       if (cambiaB) frases.push(textoSerieB(ajustes.vendeCeramica === true, a, serie('B')));
+      if (cambiaB && conProformasPabc) frases.push(textoSerieProforma('PB', proforma('PB'), form.vendeCeramica));
       setAjustes(a);
       setForm(aFormulario(a));
       setMensaje({
@@ -546,9 +582,9 @@ export default function FacturacionPage() {
                   <span className="text-sm">
                     <span className="font-medium text-slate-900">{CASILLA_IEEPNR}</span>
                     <span id="ieepnrRepercute-ayuda" className="block text-slate-600">
-                      La serie A usará la plantilla A: columnas {COLUMNAS_PLANTILLA_A}. Sin marcar, la serie A sigue con la estándar (concepto, cantidad, precio y
-                      descuento), y en una serie con la plantilla A elegida a mano el IEEPNR sale a 0. Si en Configuración &gt; Series le eliges otra plantilla a la
-                      serie A, manda la elegida.
+                      La serie A usará la plantilla A: columnas {COLUMNAS_PLANTILLA_A}. Se crea también la serie PA, para las proformas de envases. Sin marcar, la
+                      serie A sigue con la estándar (concepto, cantidad, precio y descuento), y en una serie con la plantilla A elegida a mano el IEEPNR sale a 0.
+                      Si en Configuración &gt; Series le eliges otra plantilla a la serie A, manda la elegida.
                     </span>
                   </span>
                 </label>
@@ -557,8 +593,8 @@ export default function FacturacionPage() {
                   {form.ieepnrRepercute !== (ajustes.ieepnrRepercute === true) && (
                     <p className="text-sm font-medium text-slate-700">
                       {form.ieepnrRepercute
-                        ? 'Al guardar, la serie A pasa a la plantilla A (si no tiene otra elegida en Configuración > Series).'
-                        : 'Al guardar, la serie A vuelve a la plantilla estándar (si no tiene otra elegida en Configuración > Series). Las facturas ya hechas no cambian.'}
+                        ? 'Al guardar, la serie A pasa a la plantilla A (si no tiene otra elegida en Configuración > Series) y se crea la serie PA de proformas, si no la tienes.'
+                        : 'Al guardar, la serie A y la PA de proformas vuelven a la plantilla estándar (si no tienen otra elegida en Configuración > Series). Las facturas y proformas ya hechas no cambian.'}
                     </p>
                   )}
                 </div>
@@ -633,8 +669,8 @@ export default function FacturacionPage() {
                     <span className="text-sm">
                       <span className="font-medium text-slate-900">{CASILLA_CERAMICA}</span>
                       <span id="vendeCeramica-ayuda" className="block text-slate-600">
-                        Se crea la serie B con la plantilla B: {COLUMNAS_PLANTILLA_B}, además de la obra, los pesos neto y bruto y el cargo de palets. Si ya tienes
-                        una serie B de facturas activa, se usa esa. Sin marcar, la serie B sigue con la estándar; quitar la marca no borra ni desactiva la serie. En cualquier serie
+                        Se crean la serie B y la PB (proformas de cerámica) con la plantilla B: {COLUMNAS_PLANTILLA_B}, además de la obra, los pesos neto y bruto y el
+                        cargo de palets. Si ya tienes una serie B de facturas activa, se usa esa. Sin marcar, la serie B sigue con la estándar; quitar la marca no borra ni desactiva la serie. En cualquier serie
                         puedes elegir la plantilla B a mano.
                       </span>
                     </span>
