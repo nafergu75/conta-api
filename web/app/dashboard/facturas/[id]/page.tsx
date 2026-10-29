@@ -218,10 +218,14 @@ const boton =
  * servidor, el enlace a las series y, si el texto lo pide, a Facturación.
  * null con cualquier otro error.
  */
-function errorDeSerieDestino(e: unknown): { facturacion: boolean } | null {
+function errorDeSerieDestino(e: unknown): { series: boolean; facturacion: boolean } | null {
   const d = e instanceof ApiError && e.detalles && typeof e.detalles === 'object' ? (e.detalles as { codigo?: unknown }) : null;
   if (!d || !(CODIGOS_SIN_SERIE_DESTINO as readonly unknown[]).includes(d.codigo)) return null;
-  return { facturacion: /Configuración > Facturación/.test(errorMessage(e)) };
+  // Cada enlace, solo si el arreglo está allí: con una serie de otro tipo o histórica del lector, el texto
+  // pide hacer una factura nueva en otra serie y no sale ninguno.
+  const texto = errorMessage(e);
+  const enlaces = { series: /Configuración > Series/.test(texto), facturacion: /Configuración > Facturación/.test(texto) };
+  return enlaces.series || enlaces.facturacion ? enlaces : null;
 }
 
 export default function FacturaDetallePage() {
@@ -238,7 +242,7 @@ export default function FacturaDetallePage() {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   // El último error es que la serie de facturas de la proforma no está lista: con los enlaces para arreglarlo.
-  const [errorSerie, setErrorSerie] = useState<{ facturacion: boolean } | null>(null);
+  const [errorSerie, setErrorSerie] = useState<{ series: boolean; facturacion: boolean } | null>(null);
   // El último error, si es de VERI*FACTU (422 VERIFACTU_* al emitir, 409 de una factura registrada): con su salida al lado.
   const [errorVf, setErrorVf] = useState<ErrorVerifactu | null>(null);
   const [aviso, setAviso] = useState('');
@@ -527,10 +531,15 @@ export default function FacturaDetallePage() {
   const pasarProformaAFactura = () => {
     const plantillaProforma = normalizarPlantilla(factura.plantillaId);
     const columnas =
-      plantillaProforma === 'A' ? ', con sus packs, kg de plástico e IEEPNR,' : plantillaProforma === 'B' ? ', con sus palets, cajas, m², obra y pesos,' : '';
+      plantillaProforma === 'A'
+        ? ' (también las columnas de envases de la plantilla A)'
+        : plantillaProforma === 'B'
+          ? ' (también las columnas de cerámica de la plantilla B)'
+          : '';
     if (
       !window.confirm(
-        `Se creará un borrador de factura en ${textoDestinoProforma(factura.serie)} con los datos de la proforma ${factura.numeroCompleto}${columnas} y la proforma quedará aceptada.\n\n` +
+        `Se creará un borrador de factura con los datos de la proforma ${factura.numeroCompleto}${columnas} y la proforma quedará aceptada. ` +
+          `Irá ${textoDestinoProforma(factura.serie)}.\n\n` +
           'Podrás revisarlo antes de pasarlo a factura definitiva. ¿Continuar?',
       )
     ) {
@@ -611,16 +620,16 @@ export default function FacturaDetallePage() {
             {errorSerie && (
               <>
                 {' '}
-                <Link href="/dashboard/configuracion/series" className="whitespace-nowrap font-medium underline">
-                  Ir a Configuración &gt; Series
-                </Link>
+                {errorSerie.series && (
+                  <Link href="/dashboard/configuracion/series" className="whitespace-nowrap font-medium underline">
+                    Ir a Configuración &gt; Series
+                  </Link>
+                )}
+                {errorSerie.series && errorSerie.facturacion && ' · '}
                 {errorSerie.facturacion && (
-                  <>
-                    {' · '}
-                    <Link href={RUTA_AJUSTES_FACTURACION} className="whitespace-nowrap font-medium underline">
-                      Ir a Configuración &gt; Facturación
-                    </Link>
-                  </>
+                  <Link href={RUTA_AJUSTES_FACTURACION} className="whitespace-nowrap font-medium underline">
+                    Ir a Configuración &gt; Facturación
+                  </Link>
                 )}
               </>
             )}
@@ -735,7 +744,7 @@ export default function FacturaDetallePage() {
       {esProforma && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
           Factura proforma: documento sin validez fiscal. No cuenta para el IVA, los informes ni la contabilidad, y no admite cobros.
-          {proformaPendiente && <> Al pasarla a factura irá a {textoDestinoProforma(factura.serie)}.</>}
+          {proformaPendiente && <> Al pasarla a factura irá {textoDestinoProforma(factura.serie)}.</>}
           {factura.estado === 'ACEPTADA' && factura.facturaGeneradaId && (
             <>
               {' '}Ya se pasó a factura:{' '}
