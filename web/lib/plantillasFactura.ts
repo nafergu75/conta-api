@@ -19,6 +19,10 @@
  * Configuración > Facturación); la C, la C; el resto, la estándar. La A y la
  * B, solo en empresas españolas. Lo dice el servidor (seriesAutomaticas), y
  * cada serie trae por qué usa la suya (motivoPlantilla).
+ *
+ * Las proformas tienen las mismas tres: la serie PA (envases) va como la A, la
+ * PB (cerámica) como la B y la PC (servicios) como la C. Al pasarlas a factura,
+ * la PA va a la serie A, la PB a la B y la PC a la C (serieFacturaDeProforma).
  */
 import { useEffect, useState } from 'react';
 import { apiFetch, companyPath, errorMessage } from './api';
@@ -47,17 +51,48 @@ export interface PlantillaCatalogo {
   disponible: boolean;
   /** Es la que usa la serie A sin plantilla elegida (la A, si la empresa repercute el IEEPNR). */
   automaticaSerieA?: boolean;
-  /** Las series A, B o C que la usan sin elegirla (las demás, la estándar). */
+  /** Las series A, B, C, PA, PB o PC que la usan sin elegirla (las demás, la estándar). */
   seriesAutomaticas?: string[];
 }
+
+/**
+ * Serie de facturas a la que pasa cada serie de proformas con plantilla propia
+ * (copia del servidor): PA (envases) a la A, PB (cerámica) a la B y PC
+ * (servicios) a la C.
+ */
+export const SERIE_FACTURA_DE_PROFORMA: Readonly<Record<'PA' | 'PB' | 'PC', 'A' | 'B' | 'C'>> = { PA: 'A', PB: 'B', PC: 'C' };
+
+/** Serie de facturas de una serie de proformas PA, PB o PC (sin mirar mayúsculas ni espacios); null en cualquier otra. */
+export function serieFacturaDeProforma(codigo: unknown): 'A' | 'B' | 'C' | null {
+  const c = String(codigo ?? '').trim().toUpperCase();
+  return c === 'PA' || c === 'PB' || c === 'PC' ? SERIE_FACTURA_DE_PROFORMA[c] : null;
+}
+
+/**
+ * Adónde va una proforma de esta serie al pasarla a factura, para decirlo en
+ * pantalla: «la serie A» (PA), «la serie B» (PB), «la serie C» (PC) o, con
+ * cualquier otra serie de proformas (la P de antes), «la serie de facturas
+ * predeterminada».
+ */
+export function textoDestinoProforma(codigo: unknown): string {
+  const destino = serieFacturaDeProforma(codigo);
+  return destino ? `la serie ${destino}` : 'la serie de facturas predeterminada';
+}
+
+/**
+ * Códigos (details.codigo) del 400 al pasar una proforma a factura cuando su
+ * serie de facturas no existe, está desactivada o su plantilla no admite lo
+ * que trae la proforma. Llevan también `serieDestino` ('A', 'B' o 'C').
+ */
+export const CODIGOS_SIN_SERIE_DESTINO = ['SIN_SERIE_ENVASES', 'SIN_SERIE_CERAMICA', 'SIN_SERIE_SERVICIOS', 'SIN_SERIE_DESCUENTO'] as const;
 
 /**
  * Por qué una serie usa su plantilla (GET /series, `motivoPlantilla`; un
  * servidor anterior no lo manda). Copia de motivoPlantillaSerie del servidor:
  *  - 'elegida': elegida en Configuración > Series;
- *  - 'ieepnr' / 'ceramica': la A o la B, solas en la serie A o B, porque su casilla está marcada;
- *  - 'serieC': la C, sola en la serie C;
- *  - 'sinIeepnr' / 'sinCeramica': la estándar en la serie A o B, porque su casilla está sin marcar;
+ *  - 'ieepnr' / 'ceramica': la A o la B, solas en la serie A o B (o PA o PB), porque su casilla está marcada;
+ *  - 'serieC': la C, sola en la serie C (o PC);
+ *  - 'sinIeepnr' / 'sinCeramica': la estándar en la serie A o B (o PA o PB), porque su casilla está sin marcar;
  *  - 'soloEspana': la estándar, porque la A o la B elegida en la serie solo vale en empresas españolas;
  *  - 'estandar': la estándar en las demás series (en una empresa extranjera, también la A y la B).
  */
@@ -77,8 +112,9 @@ export const RUTA_AJUSTES_FACTURACION = '/dashboard/configuracion/facturacion';
 /**
  * Por qué usa la serie su plantilla, en pocas palabras (va entre paréntesis
  * tras el nombre). Sin el dato (servidor anterior): «automática» o «elegida».
+ * `codigo`: el de la serie, para decir «de la serie PC» en la de proformas.
  */
-export function textoMotivoPlantilla(motivo: MotivoPlantilla | undefined, elegida: boolean): string {
+export function textoMotivoPlantilla(motivo: MotivoPlantilla | undefined, elegida: boolean, codigo?: string): string {
   switch (motivo) {
     case 'elegida':
       return 'elegida en la serie';
@@ -87,7 +123,7 @@ export function textoMotivoPlantilla(motivo: MotivoPlantilla | undefined, elegid
     case 'ceramica':
       return 'automática: vendes cerámica';
     case 'serieC':
-      return 'automática de la serie C';
+      return `automática de la serie ${String(codigo ?? '').trim().toUpperCase() === 'PC' ? 'PC' : 'C'}`;
     case 'sinIeepnr':
     case 'sinCeramica':
       // La casilla que falta se explica aparte (plantillaPorCasilla), con su enlace.
