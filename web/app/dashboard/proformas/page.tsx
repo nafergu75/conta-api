@@ -8,9 +8,10 @@ import { apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { formatoImporte } from '@/lib/moneda';
 
 /**
- * Facturas proforma: mismo documento que la factura, numerado en la serie P,
- * sin efectos fiscales. Desde la ficha de cada una se pasa a factura si el
- * cliente la acepta.
+ * Facturas proforma: mismo documento que la factura, numerado en su serie de
+ * proformas (PA, PB o PC, con la plantilla de la A, la B o la C), sin efectos
+ * fiscales. Desde la ficha de cada una se pasa a factura si el cliente la
+ * acepta: la PA va a la serie A, la PB a la B y la PC a la C.
  */
 
 interface Proforma {
@@ -91,7 +92,8 @@ export default function ProformasPage() {
       <main className="max-w-6xl mx-auto px-4 md:px-8 py-8 flex flex-col gap-6">
         <p className="text-sm text-slate-600">
           La proforma tiene el mismo aspecto que la factura, pero no es una factura: no se contabiliza ni cuenta para el IVA.
-          Si el cliente la acepta, ábrela y pulsa «Pasar a factura».
+          Las series PA (envases), PB (cerámica) y PC (servicios) usan el modelo de las facturas A, B y C. Si el cliente acepta la proforma,
+          ábrela y pulsa «Pasar a factura»: irá a esa serie.
         </p>
 
         <section className="rounded-lg border border-slate-200 bg-white p-4 flex flex-col gap-3 md:flex-row md:items-end">
