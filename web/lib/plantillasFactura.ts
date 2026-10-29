@@ -70,13 +70,17 @@ export function serieFacturaDeProforma(codigo: unknown): 'A' | 'B' | 'C' | null 
 
 /**
  * Adónde va una proforma de esta serie al pasarla a factura, para decirlo en
- * pantalla: «la serie A» (PA), «la serie B» (PB), «la serie C» (PC) o, con
- * cualquier otra serie de proformas (la P de antes), «la serie de facturas
- * predeterminada».
+ * pantalla tras «irá»: «a la serie A» (PA), «a la serie B» (PB), «a la serie
+ * C» (PC). Con cualquier otra serie de proformas (la P de antes), el servidor
+ * usa la predeterminada de facturas si su plantilla admite los datos de la
+ * proforma y, si no, la primera que los admita (serieCompatible), así que se
+ * dicen las dos cosas.
  */
 export function textoDestinoProforma(codigo: unknown): string {
   const destino = serieFacturaDeProforma(codigo);
-  return destino ? `la serie ${destino}` : 'la serie de facturas predeterminada';
+  return destino
+    ? `a la serie ${destino}`
+    : 'a la serie de facturas predeterminada o, si esa no admite los datos de la proforma, a otra que los admita';
 }
 
 /**
