@@ -54,6 +54,7 @@ import {
   paraEditar,
   problemaTextoAdicional,
   resumenEnvases,
+  serieFacturaDeProforma,
   textoDestinoProforma,
 } from '@/lib/plantillasFactura';
 import {
@@ -679,6 +680,10 @@ function FormularioFactura() {
     ? serie
     : serieProformaElegida || ((seriesProformaActivas.find((s) => s.porDefecto) ?? seriesProformaActivas[0])?.codigo ?? '');
   const serieProforma = esProforma ? seriesProforma.find((s) => s.codigo === codigoProforma) : undefined;
+  // Serie de facturas a la que irá una PA, PB o PC. Si no está entre las activas (`series`), se avisa ya
+  // al hacer la proforma, no solo al pasarla a factura. Sin ninguna activa (o sin poder leerlas), no se dice.
+  const destinoProforma = esProforma ? serieFacturaDeProforma(codigoProforma) : null;
+  const destinoProformaInactivo = !!destinoProforma && !cargando && series.length > 0 && !series.some((s) => s.codigo === destinoProforma);
   // La serie elegida (la de proformas en una proforma, la de rectificativas en una rectificativa).
   const serieActual = esProforma ? serieProforma : esRect ? (seriesRect ?? []).find((s) => s.codigo === serieRect) : series.find((s) => s.codigo === serie);
   // Plantilla de la factura, como la fija el servidor: una rectificativa de una factura de la app, la de
@@ -1906,7 +1911,11 @@ function FormularioFactura() {
     }
   };
 
-  if (cargando) return <p className="p-6 text-slate-500">Cargando…</p>;
+  // Una proforma nueva espera también a sus series la primera vez: las columnas salen de la plantilla de la
+  // elegida, y así no cambian solas (sin preguntar) después de escribir líneas. Si fallan, sale el formulario
+  // con el error y «Reintentar».
+  const esperandoSeriesProforma = esProforma && !borradorId && !seriesProformaCargadas && !errorSeriesProforma && vueltaSeriesProforma === 0;
+  if (cargando || esperandoSeriesProforma) return <p className="p-6 text-slate-500">Cargando…</p>;
 
   const titulo = esProforma
     ? borradorId
@@ -2274,7 +2283,7 @@ function FormularioFactura() {
                 </button>
               </p>
             ) : !seriesProformaCargadas ? (
-              <p id="serie" className={`${campo} bg-slate-50 text-slate-500`}>
+              <p id="serie" tabIndex={-1} role="status" className={`${campo} bg-slate-50 text-slate-500`}>
                 Cargando…
               </p>
             ) : seriesProformaActivas.length === 0 ? (
@@ -2352,10 +2361,20 @@ function FormularioFactura() {
               {ticket ? 'Solo series de rectificativas de tickets.' : 'Solo series de rectificativas, nunca una de facturas.'}
             </p>
           )}
-          {/* PA, PB y PC pasan a factura en la A, la B y la C; las demás series de proformas, en la predeterminada. */}
+          {/* PA, PB y PC pasan a factura en la A, la B y la C; las demás series de proformas, en la predeterminada (o una compatible). */}
           {esProforma && codigoProforma && (
             <p id="serie-destino" className="mt-1 text-xs text-slate-500">
-              Al pasarla a factura irá a {textoDestinoProforma(codigoProforma)}.
+              Al pasarla a factura irá {textoDestinoProforma(codigoProforma)}.
+              {destinoProformaInactivo && (
+                <span className="text-amber-800">
+                  {' '}
+                  La serie {destinoProforma} de facturas no está activa ahora: revísala en{' '}
+                  <Link href="/dashboard/configuracion/series" className="font-medium underline">
+                    Configuración &gt; Series
+                  </Link>{' '}
+                  antes de pasar la proforma a factura.
+                </span>
+              )}
             </p>
           )}
         </div>
