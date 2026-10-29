@@ -336,12 +336,15 @@ export default function SeriesPage() {
 /**
  * Empresa de antes de PA, PB y PC: su predeterminada de proformas sigue siendo
  * otra (la P), porque ya tenía proformas, y existe la PC. Dice que las nuevas
- * siguen saliendo en esa y cómo usar los modelos nuevos. Si no, no sale.
+ * siguen saliendo en esa y cómo usar los modelos nuevos. Deja de salir en
+ * cuanto hay alguna proforma en la PA, la PB o la PC (ya los usa, aunque siga
+ * con la P de predeterminada) o si no se da lo anterior.
  */
 function AvisoProformasAntiguas({ series, editar }: { series: SerieConfig[]; editar: boolean }) {
   const predeterminada = series.find((s) => s.porDefecto && s.activa);
   const nuevas = SERIES_PROFORMA_CON_PLANTILLA.filter((c) => series.some((s) => s.codigo === c && s.activa));
   if (!predeterminada || predeterminada.documentos === 0 || serieFacturaDeProforma(predeterminada.codigo) || !nuevas.includes('PC')) return null;
+  if (series.some((s) => serieFacturaDeProforma(s.codigo) && s.documentos > 0)) return null;
   const lista = nuevas.length === 1 ? nuevas[0] : `${nuevas.slice(0, -1).join(', ')} o ${nuevas[nuevas.length - 1]}`;
   return (
     <div role="note" className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 md:px-5">
