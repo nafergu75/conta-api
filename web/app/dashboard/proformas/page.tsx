@@ -9,7 +9,8 @@ import { formatoImporte } from '@/lib/moneda';
 
 /**
  * Facturas proforma: mismo documento que la factura, numerado en su serie de
- * proformas (PA, PB o PC, con la plantilla de la A, la B o la C), sin efectos
+ * proformas (la PC siempre; la PA y la PB, si la empresa marca sus casillas en
+ * Configuración > Facturación; con la plantilla de la A, la B o la C), sin efectos
  * fiscales. Desde la ficha de cada una se pasa a factura si el cliente la
  * acepta: la PA va a la serie A, la PB a la B y la PC a la C.
  */
@@ -92,8 +93,8 @@ export default function ProformasPage() {
       <main className="max-w-6xl mx-auto px-4 md:px-8 py-8 flex flex-col gap-6">
         <p className="text-sm text-slate-600">
           La proforma tiene el mismo aspecto que la factura, pero no es una factura: no se contabiliza ni cuenta para el IVA.
-          Las series PA (envases), PB (cerámica) y PC (servicios) usan el modelo de las facturas A, B y C. Si el cliente acepta la proforma,
-          ábrela y pulsa «Pasar a factura»: irá a esa serie.
+          Va en la serie PC (servicios) o, si las tienes, en la PA (envases) o la PB (cerámica), cada una con el modelo de su factura.
+          Cuando el cliente la acepte, ábrela y pulsa «Pasar a factura»: la PC pasa a la serie C, la PA a la A y la PB a la B.
         </p>
 
         <section className="rounded-lg border border-slate-200 bg-white p-4 flex flex-col gap-3 md:flex-row md:items-end">
