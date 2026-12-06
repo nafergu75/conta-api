@@ -241,7 +241,96 @@ export const verifactuApi = {
 
   fijarExclusion: (datos: { motivoExclusion: 'SII' | 'FORAL' | null; motivo: string }) =>
     apiFetch<EstadoExclusion>(companyPath('/verifactu/exclusion'), { method: 'PUT', body: JSON.stringify(datos) }),
+
+  /** Cómo van los envíos a la AEAT (ventas:read). Lo que no se entienda se deja fuera: nunca rompe la pantalla. */
+  envios: () => apiFetch<unknown>(companyPath('/verifactu/envios')).then(leerEstadoEnvios),
+
+  /** Vuelve a poner en cola los registros parados por un rechazo del envío (config:write, una vez por minuto). */
+  reintentarEnvios: () =>
+    apiFetch<{ reactivados?: unknown }>(companyPath('/verifactu/envios/reintentar'), { method: 'POST' }).then((r) => ({
+      reactivados: cuenta(r?.reactivados),
+    })),
 };
+
+// ---------------------------------------------------------------------------
+// Envíos a la AEAT (GET /verifactu/envios)
+// ---------------------------------------------------------------------------
+
+/** Por qué no sale nada de una cadena. PRODUCCION_BLOQUEADA: este despliegue no envía a producción. */
+export type MotivoParado = 'SIN_CERTIFICADO' | 'CERTIFICADO_CADUCADO' | 'BLOQUEADO' | 'PRODUCCION_BLOQUEADA';
+
+/** Envíos de un entorno (solo vienen los entornos con registros). Sin XML ni datos de clientes. */
+export interface EnviosEntorno {
+  entorno: EntornoVerifactu;
+  /** Registros sin respuesta definitiva que no están bloqueados: pendientes, enviándose o con error temporal. */
+  pendientes: number;
+  /** Fecha del registro más antiguo sin enviar (ISO), o null. */
+  desde: string | null;
+  /** Inicio de la incidencia abierta (art. 16.4 de la Orden), o null. */
+  incidenciaDesde: string | null;
+  /** Registros parados porque la AEAT rechazó el envío entero: esperan a «Reintentar». */
+  bloqueados: number;
+  rechazados: number;
+  /** Aceptados con errores: hay que subsanarlos. */
+  conErrores: number;
+  motivoParado: MotivoParado | null;
+  /** Código de la AEAT que paró el envío (p. ej. 4112), o null. */
+  codigoBloqueo: string | null;
+  ultimoEnvioEn: string | null;
+}
+
+export interface EstadoEnvios {
+  entornos: EnviosEntorno[];
+  /** config:write: puede pulsar «Reintentar». */
+  puedeReintentar: boolean;
+}
+
+const MOTIVOS_PARADO: readonly MotivoParado[] = ['SIN_CERTIFICADO', 'CERTIFICADO_CADUCADO', 'BLOQUEADO', 'PRODUCCION_BLOQUEADA'];
+
+/** Un contador del servidor: entero y no negativo; cualquier otra cosa cuenta como 0. */
+function cuenta(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+}
+
+function textoONulo(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? v : null;
+}
+
+/** Una fecha ISO que se pueda leer, o null (nunca «Invalid Date» en el aviso). */
+function fechaONula(v: unknown): string | null {
+  return typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null;
+}
+
+/**
+ * Lee la respuesta de GET /verifactu/envios. La lista de entornos llega en
+ * `entornos` (o, si el servidor manda la lista sola, tal cual). Un entorno que
+ * no se entiende se descarta y un dato raro cuenta como vacío: el aviso nunca
+ * rompe la pantalla de ventas.
+ */
+export function leerEstadoEnvios(datos: unknown): EstadoEnvios {
+  const obj = datos && typeof datos === 'object' && !Array.isArray(datos) ? (datos as Record<string, unknown>) : {};
+  const lista: unknown[] = Array.isArray(datos) ? datos : Array.isArray(obj.entornos) ? obj.entornos : [];
+  const entornos: EnviosEntorno[] = [];
+  for (const item of lista) {
+    if (!item || typeof item !== 'object') continue;
+    const e = item as Record<string, unknown>;
+    if (e.entorno !== 'PRUEBAS' && e.entorno !== 'PRODUCCION') continue;
+    const codigo = typeof e.codigoBloqueo === 'number' && Number.isFinite(e.codigoBloqueo) ? String(e.codigoBloqueo) : textoONulo(e.codigoBloqueo);
+    entornos.push({
+      entorno: e.entorno,
+      pendientes: cuenta(e.pendientes),
+      desde: fechaONula(e.desde),
+      incidenciaDesde: fechaONula(e.incidenciaDesde),
+      bloqueados: cuenta(e.bloqueados),
+      rechazados: cuenta(e.rechazados),
+      conErrores: cuenta(e.conErrores),
+      motivoParado: MOTIVOS_PARADO.includes(e.motivoParado as MotivoParado) ? (e.motivoParado as MotivoParado) : null,
+      codigoBloqueo: codigo,
+      ultimoEnvioEn: fechaONula(e.ultimoEnvioEn),
+    });
+  }
+  return { entornos, puedeReintentar: obj.puedeReintentar === true };
+}
 
 /** Un dato de details del error del servidor (p. ej. esperarSegundos o titular), o undefined. */
 export function detalleDelError(e: unknown, clave: string): unknown {
