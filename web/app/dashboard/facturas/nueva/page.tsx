@@ -28,6 +28,7 @@ import { CuentaLinea } from '@/components/contabilidad/CuentaLinea';
 import { hoyEspana, LIMITE_SIMPLIFICADA, useRedSeguridad } from '@/lib/verifactu';
 import AvisoRedSeguridad from '@/components/verifactu/AvisoRedSeguridad';
 import AvisoEmpresaPruebas from '@/components/verifactu/AvisoEmpresaPruebas';
+import AvisoEnviosVerifactu from '@/components/verifactu/AvisoEnviosVerifactu';
 import AvisoErrorVerifactu from '@/components/verifactu/AvisoErrorVerifactu';
 import { errorVerifactu, MAX_DESCRIPCION_OPERACION, propuestaSimplificada, type ErrorVerifactu } from '@/lib/erroresVerifactu';
 import { useAvisoPlanAnterior } from '@/components/contabilidad/AvisoPlanAnterior';
@@ -2043,6 +2044,7 @@ function FormularioFactura() {
 
       {!esProforma && <AvisoRedSeguridad estado={redSeguridad} donde="formulario" />}
       {!esProforma && redSeguridad?.empresaPruebas && <AvisoEmpresaPruebas donde="formulario" />}
+      {!esProforma && <AvisoEnviosVerifactu />}
 
       {error && errorVf ? (
         <AvisoErrorVerifactu
