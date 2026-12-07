@@ -15,17 +15,30 @@ const RELEER_TRAS_REINTENTAR_MS = 10_000;
 
 /** Lo que hay que contar de un entorno. */
 type Aviso =
-  | { tipo: 'bloqueado'; n: number; codigo: string | null }
-  | { tipo: 'certificado'; n: number; caducado: boolean }
+  | { tipo: 'bloqueado'; n: number; codigo: string | null; desde: string | null }
+  | { tipo: 'certificado'; n: number; caducado: boolean; desde: string | null }
   | { tipo: 'incidencia'; n: number; desde: string | null }
   | { tipo: 'pendientes'; n: number; desde: string }
   | { tipo: 'errores'; n: number; rechazados: boolean };
 
 /**
+ * Con la incidencia abierta, desde cuándo hay registros sin enviar: el más
+ * antiguo entre el pendiente más viejo (`desde`, sin los bloqueados) y el
+ * inicio de la incidencia. Sin incidencia, null.
+ */
+function desdeIncidencia(e: EnviosEntorno): string | null {
+  if (!e.incidenciaDesde) return null;
+  if (!e.desde) return e.incidenciaDesde;
+  return Date.parse(e.desde) < Date.parse(e.incidenciaDesde) ? e.desde : e.incidenciaDesde;
+}
+
+/**
  * Avisos de un entorno, de lo más urgente a lo menos. De los registros sin
  * enviar sale uno solo: el envío parado (por la AEAT o por el certificado),
  * si no la incidencia (art. 16.4 de la Orden: con el número de registros) y,
- * si no, los que llevan más de 15 minutos esperando. Aparte, las facturas que
+ * si no, los que llevan más de 15 minutos esperando. Si el envío está parado
+ * con la incidencia abierta, el aviso del parón lleva también desde cuándo hay
+ * registros sin enviar, para no perder lo que exige el art. 16.4. Aparte, las facturas que
  * la AEAT rechazó o aceptó con errores. Lista vacía: todo va bien.
  *
  * Un entorno de producción que este despliegue no puede enviar
@@ -37,9 +50,9 @@ function avisosDeEntorno(e: EnviosEntorno, ahora: number): Aviso[] {
   const sinEnviar = e.pendientes + e.bloqueados;
   if (sinEnviar > 0) {
     if (e.motivoParado === 'BLOQUEADO' || e.bloqueados > 0) {
-      avisos.push({ tipo: 'bloqueado', n: sinEnviar, codigo: e.codigoBloqueo });
+      avisos.push({ tipo: 'bloqueado', n: sinEnviar, codigo: e.codigoBloqueo, desde: desdeIncidencia(e) });
     } else if (e.motivoParado === 'SIN_CERTIFICADO' || e.motivoParado === 'CERTIFICADO_CADUCADO') {
-      avisos.push({ tipo: 'certificado', n: sinEnviar, caducado: e.motivoParado === 'CERTIFICADO_CADUCADO' });
+      avisos.push({ tipo: 'certificado', n: sinEnviar, caducado: e.motivoParado === 'CERTIFICADO_CADUCADO', desde: desdeIncidencia(e) });
     } else if (e.incidenciaDesde) {
       // «Sin enviar desde» el más antiguo: puede llevar esperando más que la incidencia.
       avisos.push({ tipo: 'incidencia', n: sinEnviar, desde: e.desde ?? e.incidenciaDesde });
@@ -183,7 +196,8 @@ export default function AvisoEnviosVerifactu() {
           <Recuadro key={clave} tono="rojo" icono={<ShieldWarning size={20} weight="duotone" className={ICONO} aria-hidden />}>
             <p>
               {titulo} La AEAT ha rechazado el envío de los registros{a.codigo ? ` (código ${a.codigo})` : ''}.{' '}
-              {a.n === 1 ? 'Hay 1 registro parado.' : `Hay ${numero(a.n)} registros parados.`}{' '}
+              {a.n === 1 ? 'Hay 1 registro parado' : `Hay ${numero(a.n)} registros parados`}
+              {a.desde ? `, sin enviar a la AEAT desde el ${fechaHoraEspana(a.desde)}.` : '.'}{' '}
               {esAdmin ? (
                 <>
                   Revisa el certificado y los datos de la empresa en {enlaceConfiguracion}
@@ -208,7 +222,8 @@ export default function AvisoEnviosVerifactu() {
         return (
           <Recuadro key={clave} tono="rojo" icono={<Certificate size={20} weight="duotone" className={ICONO} aria-hidden />}>
             <p>
-              {titulo} Hay {a.n === 1 ? '1 registro' : `${numero(a.n)} registros`} sin enviar a la AEAT porque{' '}
+              {titulo} Hay {a.n === 1 ? '1 registro' : `${numero(a.n)} registros`} sin enviar a la AEAT
+              {a.desde ? ` desde el ${fechaHoraEspana(a.desde)}` : ''} porque{' '}
               {a.caducado ? 'el certificado ha caducado.' : 'falta el certificado.'}{' '}
               {esAdmin ? (
                 <>
