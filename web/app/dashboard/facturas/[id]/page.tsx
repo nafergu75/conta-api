@@ -14,6 +14,7 @@ import { conDevengoFuera, conNombreNumeroFiscal, ETIQUETA_CORTA, ETIQUETA_LARGA,
 import { LIMITE_SIMPLIFICADA, useRedSeguridad } from '@/lib/verifactu';
 import AvisoRedSeguridad from '@/components/verifactu/AvisoRedSeguridad';
 import AvisoEmpresaPruebas from '@/components/verifactu/AvisoEmpresaPruebas';
+import AvisoEnviosVerifactu from '@/components/verifactu/AvisoEnviosVerifactu';
 import AvisoErrorVerifactu from '@/components/verifactu/AvisoErrorVerifactu';
 import { errorVerifactu, operacionAdmiteSimplificada, propuestaSimplificada, type ErrorVerifactu } from '@/lib/erroresVerifactu';
 import {
@@ -646,6 +647,7 @@ export default function FacturaDetallePage() {
       {esBorrador && puedeEditar && <AvisoRedSeguridad estado={redSeguridad} donde="borrador" />}
       {/* Empresa de pruebas de VERI*FACTU: la factura no vale (la proforma no es factura). */}
       {!esProforma && redSeguridad?.empresaPruebas && <AvisoEmpresaPruebas donde={esFinal ? 'factura' : 'formulario'} />}
+      {!esProforma && <AvisoEnviosVerifactu />}
 
       <div className="flex flex-wrap gap-2">
         {proformaPendiente && puedeEditar && (
