@@ -10,6 +10,7 @@ import { ETIQUETA_CORTA, useContextoFiscal } from '@/lib/fiscal';
 import { useRedSeguridad } from '@/lib/verifactu';
 import AvisoRedSeguridad from '@/components/verifactu/AvisoRedSeguridad';
 import AvisoEmpresaPruebas from '@/components/verifactu/AvisoEmpresaPruebas';
+import AvisoEnviosVerifactu from '@/components/verifactu/AvisoEnviosVerifactu';
 import SelectorAnio from '@/components/SelectorAnio';
 import { anioOTodosDeUrl, anioParaUrl, ponerEnUrl, trimestreDeUrl } from '@/lib/urlEstado';
 import { anioEspana, nombreTrimestre, rangoFechas } from '@/lib/anios';
@@ -150,6 +151,7 @@ export default function FacturasPage() {
       <main className="max-w-6xl mx-auto px-4 md:px-8 py-8 flex flex-col gap-6">
         <AvisoRedSeguridad estado={redSeguridad} donde="lista" />
         {redSeguridad?.empresaPruebas && <AvisoEmpresaPruebas donde="lista" />}
+        <AvisoEnviosVerifactu />
 
         {/* Año, trimestre y buscador */}
         <section className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
