@@ -274,7 +274,7 @@ export interface EnviosEntorno {
   /** Aceptados con errores: hay que subsanarlos. */
   conErrores: number;
   motivoParado: MotivoParado | null;
-  /** Código de la AEAT que paró el envío (p. ej. 4112), o null. */
+  /** Código de la AEAT que paró el envío (p. ej. 4112, solo números), o null. */
   codigoBloqueo: string | null;
   ultimoEnvioEn: string | null;
 }
@@ -315,7 +315,9 @@ export function leerEstadoEnvios(datos: unknown): EstadoEnvios {
     if (!item || typeof item !== 'object') continue;
     const e = item as Record<string, unknown>;
     if (e.entorno !== 'PRUEBAS' && e.entorno !== 'PRODUCCION') continue;
-    const codigo = typeof e.codigoBloqueo === 'number' && Number.isFinite(e.codigoBloqueo) ? String(e.codigoBloqueo) : textoONulo(e.codigoBloqueo);
+    // Solo un código de la AEAT (números); un faultcode como «Client» no se enseña.
+    const crudo = typeof e.codigoBloqueo === 'number' && Number.isInteger(e.codigoBloqueo) ? String(e.codigoBloqueo) : textoONulo(e.codigoBloqueo)?.trim();
+    const codigo = crudo && /^\d+$/.test(crudo) ? crudo : null;
     entornos.push({
       entorno: e.entorno,
       pendientes: cuenta(e.pendientes),
