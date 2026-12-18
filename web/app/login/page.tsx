@@ -84,7 +84,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-slate-50 flex flex-col items-center justify-center px-4">
+    <div className="min-h-[100dvh] bg-white flex flex-col items-center justify-center px-4">
       <Link
         href="/"
         className="flex items-center gap-2 font-semibold text-xl text-slate-900 mb-8"
