@@ -304,7 +304,7 @@ export default function DashboardPage() {
   );
 
   return (
-    <div className="min-h-[100dvh] bg-slate-50">
+    <div className="min-h-[100dvh]">
       <header className="sticky top-0 z-40 h-16 bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 md:px-8 h-full flex items-center justify-between gap-3">
           <div className="flex items-center gap-4 min-w-0">
