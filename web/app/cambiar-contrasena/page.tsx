@@ -60,7 +60,7 @@ export default function CambiarContrasenaPage() {
   }
 
   return (
-    <div className="zona-app min-h-[100dvh] bg-slate-50 flex flex-col items-center justify-center px-4 py-8">
+    <div className="zona-app min-h-[100dvh] bg-white flex flex-col items-center justify-center px-4 py-8">
       <div className="flex items-center gap-2 font-semibold text-xl text-slate-900 mb-8">
         <span className="w-8 h-8 bg-accent-600 rounded-lg flex items-center justify-center text-white font-bold text-sm">CA</span>
         Conta API
