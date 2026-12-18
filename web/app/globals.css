@@ -29,6 +29,7 @@ body {
  * ------------------------------------------------------------------ */
 .dark .zona-app { color-scheme: dark; }
 .dark .zona-app.bg-slate-50 { background-color: #0a0a0a; }
+.dark .zona-app.bg-white { background-color: #0a0a0a; }
 .dark .zona-app .bg-white { background-color: #141414; }
 .dark .zona-app .bg-slate-50 { background-color: #0a0a0a; }
 .dark .zona-app .bg-gray-50 { background-color: #0a0a0a; }

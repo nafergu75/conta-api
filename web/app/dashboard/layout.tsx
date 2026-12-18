@@ -93,11 +93,11 @@ export default function DashboardLayout({
   }, [autorizado, pathname, router]);
 
   if (!autorizado) {
-    return <div className="zona-app min-h-[100dvh] bg-slate-50" aria-busy="true" />;
+    return <div className="zona-app min-h-[100dvh] bg-white" aria-busy="true" />;
   }
 
   return (
-    <div className="zona-app min-h-[100dvh] bg-slate-50 md:grid md:grid-cols-[260px_1fr]">
+    <div className="zona-app min-h-[100dvh] bg-white md:grid md:grid-cols-[260px_1fr]">
       {/* Sidebar desktop */}
       <aside className="hidden md:block border-r border-slate-200 bg-white">
         <div className="sticky top-0 max-h-[100dvh] overflow-y-auto">
