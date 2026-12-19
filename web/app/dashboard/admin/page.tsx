@@ -36,7 +36,8 @@ import {
 import EditorPermisos from '@/components/admin/EditorPermisos';
 import ContrasenaProvisional from '@/components/admin/ContrasenaProvisional';
 import RedSeguridadVerifactu from '@/components/admin/RedSeguridadVerifactu';
-import { esPaisEspana } from '@/lib/configuracion';
+import { claseCampo, esPaisEspana } from '@/lib/configuracion';
+import { anioEspana } from '@/lib/anios';
 import { RUTA_CONFIG_VERIFACTU } from '@/lib/verifactu';
 import {
   BotonAjustar,
@@ -97,6 +98,8 @@ interface EmpresaAdmin {
   /** Solo en la respuesta del alta: si ya tiene todo para facturar y lo que falta. */
   completo?: boolean;
   pendientes?: string[];
+  /** Solo en la respuesta del alta: año del ejercicio que se abrio con la empresa. Un servidor anterior no lo manda. */
+  primerEjercicio?: number;
   /** Empresa de pruebas de VERI*FACTU: id de la empresa real cuyo NIF usa (null = empresa normal). Un servidor anterior no lo manda. */
   pruebasVerifactuDe?: string | null;
 }
@@ -210,6 +213,9 @@ function Mensajes({ error, aviso }: { error: string; aviso: string }) {
   );
 }
 
+/** Aviso que se ensena tras la recarga al desactivar la empresa en la que se trabajaba. */
+const AVISO_TRAS_RECARGA = 'conta_aviso_admin';
+
 export default function AdministracionPage() {
   // La sesion vive en localStorage: se lee tras montar (igual que el menu).
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -224,6 +230,17 @@ export default function AdministracionPage() {
   const [errorCarga, setErrorCarga] = useState('');
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
+  useEffect(() => {
+    try {
+      const pendiente = sessionStorage.getItem(AVISO_TRAS_RECARGA);
+      if (pendiente) {
+        sessionStorage.removeItem(AVISO_TRAS_RECARGA);
+        setAviso(pendiente);
+      }
+    } catch {
+      // Sin sessionStorage no hay aviso pendiente.
+    }
+  }, []);
   const [modal, setModal] = useState<'empresa' | 'usuario' | null>(null);
   // Empresa real de la que se va a crear la empresa de pruebas de VERI*FACTU.
   const [pruebasDe, setPruebasDe] = useState<EmpresaAdmin | null>(null);
@@ -311,9 +328,9 @@ export default function AdministracionPage() {
     );
   }, [usuarios, busqueda]);
 
-  const entrar = (e: EmpresaAdmin) => {
+  const entrar = (e: EmpresaAdmin, destino = '/dashboard') => {
     cambiarEmpresa(e.id, e.nombre);
-    window.location.assign('/dashboard');
+    window.location.assign(destino);
   };
 
   const renombrar = (e: EmpresaAdmin) => {
@@ -345,7 +362,18 @@ export default function AdministracionPage() {
       e.activa ? `«${e.nombre}» desactivada.${otra ? ` Ahora trabajas en «${otra.nombre}».` : ''}` : `«${e.nombre}» activada.`,
     ).then((ok) => {
       if (!ok) return;
-      if (otra) cambiarEmpresa(otra.id, otra.nombre);
+      if (otra) {
+        // Carga completa: el menu (pais, avisos) y todo lo de pantalla pasan a la
+        // otra empresa. El aviso se guarda para ensenarlo despues de recargar.
+        cambiarEmpresa(otra.id, otra.nombre);
+        try {
+          sessionStorage.setItem(AVISO_TRAS_RECARGA, `«${e.nombre}» desactivada. Ahora trabajas en «${otra.nombre}».`);
+        } catch {
+          // Sin sessionStorage solo se pierde el aviso.
+        }
+        window.location.assign('/dashboard/admin');
+        return;
+      }
       avisarMenu();
     });
   };
@@ -801,7 +829,7 @@ function ModalEmpresaPruebas({
 }
 
 /** Errores del alta: los de los datos de la empresa y los del nombre corto y el codigo. */
-type ErroresAlta = ErroresEmpresa & { nombre?: string; codigo?: string };
+type ErroresAlta = ErroresEmpresa & { nombre?: string; codigo?: string; primerEjercicio?: string };
 
 const DEL_REGISTRO = ['Registro Mercantil (provincia)', 'Tomo', 'Folio', 'Hoja', 'Inscripción'];
 
@@ -824,9 +852,13 @@ function ModalNuevaEmpresa({
 }: {
   onClose: () => void;
   onCreada: (e: EmpresaAdmin) => Promise<void>;
-  onEntrar: (e: EmpresaAdmin) => void;
+  onEntrar: (e: EmpresaAdmin, destino?: string) => void;
 }) {
   const [datos, setDatos] = useState<DatosEmpresa>(DATOS_EMPRESA_VACIOS);
+  // Año de su primer ejercicio: el actual; el siguiente para una empresa que empieza en enero;
+  // el anterior para traer la contabilidad de otro programa.
+  const [anioActual] = useState(() => anioEspana());
+  const [primerEjercicio, setPrimerEjercicio] = useState(String(anioActual));
   const [nombre, setNombre] = useState('');
   const [codigo, setCodigo] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -847,7 +879,11 @@ function ModalNuevaEmpresa({
     setFoco(null);
   }, [foco, guardando]);
 
-  const conCambios = !!nombre.trim() || !!codigo.trim() || CAMPOS_EMPRESA.some((k) => datos[k] !== DATOS_EMPRESA_VACIOS[k]);
+  const conCambios =
+    !!nombre.trim() ||
+    !!codigo.trim() ||
+    primerEjercicio !== String(anioActual) ||
+    CAMPOS_EMPRESA.some((k) => datos[k] !== DATOS_EMPRESA_VACIOS[k]);
 
   // Escape, la X o un clic fuera no tiran un formulario a medias sin preguntar.
   const cerrar = () => {
@@ -881,7 +917,12 @@ function ModalNuevaEmpresa({
     try {
       empresa = await apiFetch<EmpresaAdmin>('/admin/empresas', {
         method: 'POST',
-        body: JSON.stringify({ nombre: nombre.trim() || undefined, codigo: codigo.trim() || undefined, datos: datosParaGuardar(datos) }),
+        body: JSON.stringify({
+          nombre: nombre.trim() || undefined,
+          codigo: codigo.trim() || undefined,
+          primerEjercicio: Number(primerEjercicio),
+          datos: datosParaGuardar(datos),
+        }),
       });
     } catch (e) {
       // El servidor dice que campo falla (details.campo): se marca y se lleva el foco alli.
@@ -913,6 +954,7 @@ function ModalNuevaEmpresa({
                 {creada.nif && ` NIF ${creada.nif}`}
                 {creada.pais && ` · ${nombrePais(creada.pais)}`}
               </p>
+              {creada.primerEjercicio && <p className="mt-1 text-sm text-emerald-800">Ejercicio {creada.primerEjercicio} abierto.</p>}
             </div>
           </div>
           {pendientes.length > 0 ? (
@@ -926,12 +968,15 @@ function ModalNuevaEmpresa({
           ) : (
             <p className="text-sm text-slate-600">Tiene todos los datos que necesita para facturar.</p>
           )}
+          <p className="text-sm text-slate-600">
+            Al entrar verás la lista de puesta en marcha: impuestos, series, cuentas del banco y lo demás que queda por configurar.
+          </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className={BOTON_SECUNDARIO_ALTO}>
               Seguir en Administración
             </button>
-            <button type="button" onClick={() => onEntrar(creada)} className={BOTON_PRIMARIO} autoFocus>
-              Entrar en la empresa <ArrowRight size={16} />
+            <button type="button" onClick={() => onEntrar(creada, '/dashboard/configuracion')} className={BOTON_PRIMARIO} autoFocus>
+              Entrar y configurarla <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -983,6 +1028,38 @@ function ModalNuevaEmpresa({
                 placeholder="IFBIO"
                 ayuda="Corto y único (letras, números, - y _). Sirve para elegir la empresa al entrar."
               />
+              <div className="min-w-0">
+                <label htmlFor="alta-primerEjercicio" className="block text-sm font-medium text-slate-700">
+                  Primer ejercicio
+                </label>
+                <select
+                  id="alta-primerEjercicio"
+                  value={primerEjercicio}
+                  onChange={(e) => {
+                    setPrimerEjercicio(e.target.value);
+                    quitarError('primerEjercicio');
+                  }}
+                  disabled={guardando}
+                  className={`${claseCampo}${errores.primerEjercicio ? ' border-rose-500 ring-1 ring-rose-500' : ''}`}
+                  aria-invalid={errores.primerEjercicio ? true : undefined}
+                  aria-describedby={errores.primerEjercicio ? 'alta-primerEjercicio-error' : 'alta-primerEjercicio-ayuda'}
+                >
+                  {[anioActual - 1, anioActual, anioActual + 1].map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+                {errores.primerEjercicio ? (
+                  <p id="alta-primerEjercicio-error" className="mt-1 text-xs font-medium text-rose-700">
+                    {errores.primerEjercicio}
+                  </p>
+                ) : (
+                  <p id="alta-primerEjercicio-ayuda" className="mt-1 text-xs text-slate-500">
+                    Se abre con la empresa para poder registrar facturas y asientos desde el primer día.
+                  </p>
+                )}
+              </div>
             </div>
           </section>
         </div>
