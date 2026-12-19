@@ -11,7 +11,11 @@ import { cambiarEmpresa, getCompanyId, type EmpresaSesion, type SessionUser } fr
  * Al cambiar se recarga la pagina: cada pantalla lee la empresa al cargar.
  */
 export function EmpresaSelector({ user }: { user: SessionUser }) {
-  const [empresas, setEmpresas] = useState<EmpresaSesion[]>(user.empresas ?? []);
+  // Las del administrador global salen de /admin/empresas; las del resto, de la
+  // sesion, que se refresca con /auth/me (no se copian a un estado: se quedarian
+  // viejas al dar o quitar un acceso).
+  const [delAdmin, setDelAdmin] = useState<EmpresaSesion[] | null>(null);
+  const empresas = user.esAdminGlobal && delAdmin ? delAdmin : (user.empresas ?? []);
   const [error, setError] = useState('');
   const activa = getCompanyId();
 
@@ -20,13 +24,13 @@ export function EmpresaSelector({ user }: { user: SessionUser }) {
     apiFetch<Array<{ id: string; codigo: string | null; nombre: string; activa: boolean }>>('/admin/empresas')
       .then((lista) => {
         const todas = lista.filter((e) => e.activa).map((e) => ({ companyId: e.id, codigo: e.codigo, nombre: e.nombre }));
-        setEmpresas(todas);
+        setDelAdmin(todas);
         // Si la empresa activa no esta entre las activas (un admin sin empresas
         // propias, o la ultima que uso se ha desactivado), entra en la primera.
         // Al iniciar sesion la ultima empresa del admin no se comprueba: es aqui.
         if (!todas.some((e) => e.companyId === getCompanyId()) && todas[0]) {
           cambiarEmpresa(todas[0].companyId, todas[0].nombre);
-          window.location.reload();
+          window.location.assign('/dashboard');
         }
       })
       .catch((e) => setError(errorMessage(e)));

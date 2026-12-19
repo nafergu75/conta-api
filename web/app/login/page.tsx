@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { empresaInicial, RUTA_CAMBIAR_CONTRASENA, saveSession } from '@/lib/auth';
@@ -21,6 +21,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Llega aqui sin sesion cuando ya no le queda ninguna empresa activa (lib/auth, actualizarPermisos).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('sinEmpresas') === '1') {
+      setError('Ya no tienes acceso a ninguna empresa activa. Habla con el administrador de la plataforma.');
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

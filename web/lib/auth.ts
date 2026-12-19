@@ -54,9 +54,20 @@ export interface CatalogoPermisos {
 
 const ULTIMA_EMPRESA = (email: string) => `conta_empresa_${email}`;
 
+/**
+ * Empresa de ESTA pestaña. La empresa activa vive en localStorage, que comparten
+ * todas las pestañas: sin esto, cambiar de empresa en una hacia que la otra
+ * siguiera ensenando la empresa A pero guardara en la B. Cada pestaña se queda
+ * con la empresa con la que cargo hasta que cambia ella misma (cambiarEmpresa) o
+ * recarga, entra o sale. Vive en memoria: cada carga completa de la pagina vuelve a leerla.
+ */
+let empresaDeLaPestana: string | null = null;
+
 export function saveSession(token: string, user: SessionUser) {
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(USER_KEY, JSON.stringify(user));
+  // Nueva sesion (otro usuario, quiza): la pestaña toma su empresa.
+  empresaDeLaPestana = user.empresaActiva ?? null;
 }
 
 export function getToken(): string | null {
@@ -81,8 +92,13 @@ export function getUser(): SessionUser | null {
  * caen en '1', la empresa demo.
  */
 export function getCompanyId(): string {
+  if (empresaDeLaPestana) return empresaDeLaPestana;
   const u = getUser();
-  return u?.empresaActiva ?? u?.companies?.[0] ?? '1';
+  const id = u?.empresaActiva ?? u?.companies?.[0];
+  // Se fija la primera vez que se pide, y solo con sesion: sin ella se cae en
+  // la demo, pero no se fija (el login todavia la va a elegir).
+  if (id && typeof window !== 'undefined') empresaDeLaPestana = id;
+  return id ?? '1';
 }
 
 /**
@@ -100,14 +116,16 @@ export function empresaInicial(email: string, empresas: string[], esAdminGlobal 
 }
 
 /**
- * Cambia la empresa activa. Quien llama recarga la pagina despues: cada
- * pantalla lee la empresa al cargar sus datos.
+ * Cambia la empresa activa. Quien llama recarga la pagina despues (y solo
+ * entonces la toma esta pestaña): cada pantalla lee la empresa al cargar.
  */
 export function cambiarEmpresa(companyId: string, nombre?: string) {
   const u = getUser();
   if (!u) return;
   const empresas = u.empresas ?? [];
   if (nombre && !empresas.some((e) => e.companyId === companyId)) empresas.push({ companyId, nombre });
+  // La pestaña NO se fija aqui: quien llama recarga, y hasta que la pagina se
+  // descarga, lo que siga en marcha debe ir a la empresa que hay en pantalla.
   localStorage.setItem(USER_KEY, JSON.stringify({ ...u, empresas, empresaActiva: companyId }));
   try {
     localStorage.setItem(ULTIMA_EMPRESA(u.email), companyId);
@@ -120,7 +138,7 @@ export function cambiarEmpresa(companyId: string, nombre?: string) {
 export function permisosActivos(user: SessionUser | null): string[] {
   if (!user) return [];
   if (user.esAdminGlobal) return ['*'];
-  const activa = user.empresaActiva ?? user.companies?.[0];
+  const activa = getCompanyId();
   return (activa && user.permisosPorEmpresa?.[activa]) || user.permisos || user.roles || [];
 }
 
@@ -166,7 +184,7 @@ export function nombreRol(rol: string): string {
 export function rolEnEmpresaActiva(user: SessionUser | null): string | null {
   if (!user) return null;
   if (user.esAdminGlobal) return 'Administrador global';
-  const activa = user.empresaActiva ?? user.companies?.[0];
+  const activa = getCompanyId();
   const roles = activa ? user.rolesPorEmpresa?.[activa] : undefined;
   if (roles?.length) {
     const nombre = roles.map(nombreRol).join(' · ');
@@ -178,6 +196,7 @@ export function rolEnEmpresaActiva(user: SessionUser | null): string | null {
 export function clearSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+  empresaDeLaPestana = null;
 }
 
 /** Evento que avisa al menu de que la sesion guardada ha cambiado. */
@@ -198,7 +217,18 @@ export function actualizarPermisos(datos: {
   const u = getUser();
   if (!u) return;
   const companies = datos.user.companies ?? u.companies ?? [];
-  const activa = u.empresaActiva && (datos.user.esAdminGlobal || companies.includes(u.empresaActiva)) ? u.empresaActiva : companies[0];
+  const esAdmin = datos.user.esAdminGlobal ?? u.esAdminGlobal;
+  const valida = (id: string | null | undefined): id is string => !!id && (!!esAdmin || companies.includes(id));
+  // De la pestaña: con la que cargo esta. Guardada: la ultima elegida en el
+  // navegador; si ya no vale, mejor la de esta pestaña que la primera.
+  const deLaPestana = empresaDeLaPestana ?? u.empresaActiva;
+  const activa = valida(u.empresaActiva) ? u.empresaActiva : valida(deLaPestana) ? deLaPestana : companies[0];
+  // Lista del servidor (solo empresas activas de las que es miembro). Al admin
+  // global se le conserva la de esta pestaña aunque no sea miembro: si no, el
+  // selector la ensenaria como «Elige una empresa».
+  const delServidor = datos.empresas ?? u.empresas ?? [];
+  const actual = u.empresas?.find((e) => e.companyId === deLaPestana);
+  const empresas = esAdmin && actual && !delServidor.some((e) => e.companyId === actual.companyId) ? [...delServidor, actual] : delServidor;
   const nuevo: SessionUser = {
     ...u,
     roles: datos.user.roles ?? u.roles,
@@ -209,10 +239,25 @@ export function actualizarPermisos(datos: {
     esAdminGlobal: datos.user.esAdminGlobal ?? u.esAdminGlobal,
     personalizadoPorEmpresa: datos.user.personalizadoPorEmpresa ?? u.personalizadoPorEmpresa,
     debeCambiarContrasena: datos.user.debeCambiarContrasena ?? u.debeCambiarContrasena,
-    empresas: datos.empresas?.length ? datos.empresas : u.empresas,
+    empresas,
     empresaActiva: activa,
   };
   localStorage.setItem(USER_KEY, JSON.stringify(nuevo));
+  if (deLaPestana && !valida(deLaPestana) && typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard')) {
+    // Ya no tiene acceso a la empresa de esta pestaña (se la han quitado o la han
+    // desactivado): carga completa, para que nada de lo que hay en pantalla se
+    // quede mostrando ni guardando en la empresa anterior. La pestaña no se fija
+    // antes: hasta que se descarga, sigue en la que se ve. Fuera de /dashboard
+    // (cambiar la contraseña) basta con haber corregido la guardada.
+    if (activa) {
+      window.location.assign('/dashboard');
+    } else {
+      // No le queda ninguna empresa: al login, que se lo explica.
+      clearSession();
+      window.location.replace('/login?sinEmpresas=1');
+    }
+    return;
+  }
   window.dispatchEvent(new Event(EVENTO_SESION));
 }
 
@@ -241,16 +286,15 @@ export function marcarContrasenaCambiada(
   const email = d.email ?? u?.email ?? '';
   const companies = d.companies ?? u?.companies ?? [];
   const esAdminGlobal = d.esAdminGlobal ?? u?.esAdminGlobal ?? false;
-  const activa =
-    u?.empresaActiva && (esAdminGlobal || companies.includes(u.empresaActiva))
-      ? u.empresaActiva
-      : empresaInicial(email, companies, esAdminGlobal);
+  // La de esta pestaña primero: la guardada puede ser de otra.
+  const previa = empresaDeLaPestana ?? u?.empresaActiva;
+  const activa = previa && (esAdminGlobal || companies.includes(previa)) ? previa : empresaInicial(email, companies, esAdminGlobal);
   saveSession(token, {
     ...(u ?? {}),
     email,
     roles: d.roles ?? u?.roles ?? [],
     companies,
-    empresas: datos.empresas?.length ? datos.empresas : u?.empresas,
+    empresas: datos.empresas ?? u?.empresas,
     empresaActiva: activa,
     permisos: d.permisos ?? u?.permisos,
     permisosPorEmpresa: d.permisosPorEmpresa ?? u?.permisosPorEmpresa,

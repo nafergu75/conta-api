@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, UserCircle } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
-import { nombreRol, permisosActivos, rolEnEmpresaActiva, tieneAlgunPermiso } from '@/lib/auth';
+import { getCompanyId, nombreRol, permisosActivos, rolEnEmpresaActiva, tieneAlgunPermiso } from '@/lib/auth';
 import { puedeVer, type Miembro } from '@/lib/configuracion';
 import { CabeceraBloque, Etiqueta, Mensaje } from '../componentes';
 import { useConfiguracion } from '../contexto';
@@ -54,7 +54,7 @@ export default function AccesoPage() {
   const total = permisosActivos(user).includes('*');
   const rol = rolEnEmpresaActiva(user);
   const nombreEmpresa =
-    empresa?.denominacion || user?.empresas?.find((e) => e.companyId === (user?.empresaActiva ?? user?.companies?.[0]))?.nombre || 'esta empresa';
+    empresa?.denominacion || user?.empresas?.find((e) => e.companyId === getCompanyId())?.nombre || 'esta empresa';
 
   return (
     <>

@@ -30,6 +30,17 @@ export default function DashboardLayout({
     else setAutorizado(true);
   }, [router]);
 
+  // Otra pestaña ha cerrado la sesion o ha entrado con otro usuario: el token es
+  // comun a todas, asi que esta recarga para no mezclar la empresa de un usuario
+  // con la sesion de otro (sin sesion, el guard de arriba lleva al login).
+  useEffect(() => {
+    const alCambiar = (e: StorageEvent) => {
+      if (e.key === 'conta_token' && e.oldValue !== e.newValue) window.location.reload();
+    };
+    window.addEventListener('storage', alCambiar);
+    return () => window.removeEventListener('storage', alCambiar);
+  }, []);
+
   // Permisos actuales del servidor: la sesion guardada puede ser de antes de un
   // cambio de rol o de un arreglo de permisos y dejar el menu a medias.
   useEffect(() => {
