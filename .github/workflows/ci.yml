@@ -6,9 +6,11 @@ on:
   pull_request: {}
   workflow_dispatch: {}
 
-# En los PR se cancela la ejecucion anterior; en main no, para que cada commit tenga resultado.
+# En los PR se cancela la ejecucion anterior. Fuera de los PR el grupo es el commit: GitHub
+# deja una sola ejecucion pendiente por grupo y cancela la pendiente al llegar otra aunque
+# cancel-in-progress sea false; asi cada commit de main tiene su resultado.
 concurrency:
-  group: ci-frontend-${{ github.ref }}
+  group: ci-frontend-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
