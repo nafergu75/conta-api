@@ -335,6 +335,8 @@ export interface LineaGastoApi {
   accountCode: string | null;
   /** % del IVA de la línea que se deduce (100 = todo; 50 turismo; 0 no deducible). */
   porcentajeDeducible?: number;
+  /** DUA de importación: base imponible del DUA (la de la línea es 0); null en una factura. */
+  baseImportacion?: number | null;
 }
 
 /** GET /expense-invoices/:id (y respuesta del alta, la edicion y la anulacion). */
@@ -344,6 +346,8 @@ export interface GastoDetalle {
   tipoIvaIsp?: number | null;
   /** Adquisición intracomunitaria: tipo autoliquidado (4, 10 o 21); null = el 21 %. */
   tipoIvaIntra?: number | null;
+  /** DUA de importación: solo trae la cuota del IVA pagado en la aduana; la base del DUA va en las líneas. */
+  importacionDua?: boolean;
   serie: string;
   numero: number;
   numeroCompleto: string;
@@ -425,6 +429,8 @@ export interface GastoListado {
   esRectificativa: boolean;
   /** Abono (total < 0). */
   esAbono: boolean;
+  /** DUA de importación. */
+  importacionDua?: boolean;
 }
 
 /** GET /expense-invoices */

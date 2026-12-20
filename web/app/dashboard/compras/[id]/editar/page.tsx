@@ -43,6 +43,13 @@ function inicialDe(g: GastoDetalle): FormInicial {
     })),
     observaciones: g.observaciones ?? '',
     ...(rectificativa ? { rectificativa } : {}),
+    // DUA de importación: se abre como DUA (la marca no se puede cambiar al corregir), con su base y su cuota.
+    ...(g.importacionDua
+      ? {
+          importacionDua: true,
+          lineasDua: g.lineas.map((l) => ({ descripcion: l.descripcion, baseImportacion: l.baseImportacion ?? 0, tipoIva: l.tipoIva, cuota: l.ivaImporte })),
+        }
+      : {}),
   };
 }
 

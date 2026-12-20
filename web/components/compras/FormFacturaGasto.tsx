@@ -101,7 +101,26 @@ export interface FormInicial {
   rectificativa?: EstadoRectificacion;
   /** Abono de una factura de la app: sus datos (GET /:id/rectificar), si ya se han pedido. */
   datosOriginal?: DatosParaRectificar | null;
+  /** DUA de importación: solo el IVA pagado en la aduana. Al corregir, la marca no se puede cambiar. */
+  importacionDua?: boolean;
+  /** Líneas del DUA (base del DUA, tipo y la cuota que pone el DUA). */
+  lineasDua?: Array<{ descripcion?: string; baseImportacion: number; tipoIva: number; cuota?: number }>;
 }
+
+/** Línea de un DUA en el formulario: base del DUA, tipo y, si se quiere, la cuota que pone el DUA. */
+interface LineaDuaForm {
+  clave: number;
+  descripcion: string;
+  base: string;
+  tipoIva: number;
+  cuota: string;
+}
+
+/** Tipos de IVA de un DUA (los mismos que admite el servidor). */
+const TIPOS_IVA_DUA = [21, 10, 5, 4] as const;
+const DESCRIPCION_DUA = 'IVA de importación (DUA)';
+/** Mismo redondeo que el servidor (r2GastoConSigno) para la cuota de un DUA. */
+const r2Dua = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Lector (P6): datos que el lector dejo en «revisar» o en «error», con el nombre
@@ -304,6 +323,19 @@ export default function FormFacturaGasto({
       : [lineaVacia()],
   );
   const [observaciones, setObservaciones] = useState(inicial?.observaciones ?? '');
+  // DUA de importación: el IVA pagado en la aduana, con la base del DUA (no es gasto).
+  const [dua, setDua] = useState(!!inicial?.importacionDua);
+  const [lineasDua, setLineasDua] = useState<LineaDuaForm[]>(() =>
+    inicial?.lineasDua?.length
+      ? inicial.lineasDua.map((l) => ({
+          clave: siguienteClave++,
+          descripcion: l.descripcion ?? DESCRIPCION_DUA,
+          base: numeroATexto(l.baseImportacion),
+          tipoIva: l.tipoIva,
+          cuota: numeroATexto(l.cuota),
+        }))
+      : [{ clave: siguienteClave++, descripcion: DESCRIPCION_DUA, base: '', tipoIva: 21, cuota: '' }],
+  );
 
   // Lector (P6): cada dato marcado se colorea mientras conserve el valor leido; al cambiarlo,
   // la marca se quita (ya se ha corregido o comprobado). Las lineas se siguen por su clave.
@@ -376,13 +408,19 @@ export default function FormFacturaGasto({
   const empresaExtranjera = useEmpresaEspanola() === false;
   /** Sin IVA español ni retención: proveedor de fuera de España o empresa no establecida en España. */
   const extranjero = proveedorExtranjero || empresaExtranjera;
+  // DUA de importación: con cualquier acreedor (el transitario, de aquí o de fuera, o la Agencia Tributaria).
+  // No en un abono ni en el lector; una empresa no establecida en España no deduce IVA de importación.
+  // Al corregir un DUA se sigue viendo como DUA (la marca no cambia).
+  // Al corregir una factura normal no se ofrece (no se puede convertir en DUA).
+  const puedeDua = modo === 'editar' ? !!inicial?.importacionDua : !rect && modo !== 'lector' && !empresaExtranjera;
+  const esDua = puedeDua && dua;
   // Inversión del sujeto pasivo: empresa española y proveedor español o de fuera de la UE (los de la UE ya se autoliquidan).
   // En un abono manda la factura original, que el servidor hereda.
-  const puedeIsp = !empresaExtranjera && origenDePais(paisProveedor) !== 'UE' && !pareceNifIvaUe(proveedor?.tipo === 'nuevo' ? proveedor.nifCif : '') && !rect;
+  const puedeIsp = !empresaExtranjera && origenDePais(paisProveedor) !== 'UE' && !pareceNifIvaUe(proveedor?.tipo === 'nuevo' ? proveedor.nifCif : '') && !rect && !esDua;
   const conIsp = puedeIsp && tipoIvaIsp !== null;
   // Adquisición intracomunitaria (proveedor de otro país de la UE): el tipo al que se autoliquida (sin él, el 21 %).
   // Como el servidor: país de la UE en ISO-2 o ISO-3. En un abono manda la original, que el servidor hereda.
-  const esIntra = !empresaExtranjera && origenDePais(paisProveedor) === 'UE' && !rect;
+  const esIntra = !empresaExtranjera && origenDePais(paisProveedor) === 'UE' && !rect && !esDua;
   const tipoIntraEfectivo = tipoIvaIntra ?? 21;
   // Un servicio de un proveedor de la UE no es adquisición de bienes, aunque se autoliquide igual ([10]/[11]).
   const rotuloIntra = tipoGasto === 'COMPRA' ? 'IVA de la adquisición intracomunitaria' : 'IVA que autoliquidas';
@@ -433,6 +471,22 @@ export default function FormFacturaGasto({
     [lineas, conRetencion, signo],
   );
   const totales = useMemo(() => calcularTotales(valores), [valores]);
+  // DUA: la cuota de cada línea es la que pone el DUA o, si no se escribe, la base por el tipo.
+  const valoresDua = useMemo(
+    () =>
+      lineasDua.map((l) => {
+        const base = parseImporte(l.base);
+        const calculada = Number.isFinite(base) ? r2Dua((base * l.tipoIva) / 100) : NaN;
+        const escrita = l.cuota.trim() ? parseImporte(l.cuota) : undefined;
+        return { base, calculada, escrita, cuota: escrita ?? calculada };
+      }),
+    [lineasDua],
+  );
+  const totalesDua = useMemo(() => {
+    const suma = (f: (v: (typeof valoresDua)[number]) => number) => valoresDua.reduce((a, v) => a + Math.round((Number.isFinite(f(v)) ? f(v) : 0) * 100), 0) / 100;
+    return { base: suma((v) => v.base), cuota: suma((v) => v.cuota) };
+  }, [valoresDua]);
+  const cambiarLineaDua = (clave: number, cambios: Partial<LineaDuaForm>) => setLineasDua((ls) => ls.map((l) => (l.clave === clave ? { ...l, ...cambios } : l)));
   // Sustitucion: la diferencia entre la corregida (las lineas) y la original.
   const totalesOriginal = useMemo(() => {
     if (!sustitucion || !rect) return null;
@@ -520,7 +574,7 @@ export default function FormFacturaGasto({
   // el aviso queda junto al boton y el campo, muy arriba). Si no se sabe cual es, el aviso.
   useEffect(() => {
     if (!intentoFallido) return;
-    const id = idDelCampo(campoError, lineas, rect);
+    const id = idDelCampo(campoError, esDua ? lineasDua : lineas, rect);
     const el = (id && document.getElementById(id)) || document.getElementById('fg-error');
     if (!el) return;
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -642,98 +696,8 @@ export default function FormFacturaGasto({
     setRect((r) => (r && r.originales.some((o) => o.origen === 'app') ? { ...r, originales: r.originales.filter((o) => o.origen !== 'app'), lineasOriginal: r.lineasOriginalDeApp ? [] : r.lineasOriginal, lineasOriginalDeApp: false } : r));
   }, [proveedorIdActual]);
 
-  const guardar = async (e?: React.FormEvent, opciones: { confirmar303?: boolean } = {}) => {
-    e?.preventDefault();
-    setError('');
-    setCampoError(undefined);
-    setFacturaRepetidaId(null);
-    setProveedorRepetidoId(null);
-    setConflicto(null);
-
-    // Comprobaciones que el usuario entiende mejor aqui (el servidor repite todas).
-    const falta = (mensaje: string, campo: string) => {
-      setError(mensaje);
-      setCampoError(campo);
-      setIntentoFallido((n) => n + 1);
-    };
-    if (!proveedor) return falta('Elige el proveedor de la factura o da de alta uno nuevo.', 'proveedor');
-    if (proveedor.tipo === 'nuevo' && !proveedor.nombreFiscal.trim()) return falta('Escribe el nombre del proveedor.', 'proveedor.nombreFiscal');
-    if (proveedor.tipo === 'nuevo' && !proveedor.nifCif.trim()) return falta(`Escribe el ${numeroFiscalEnFrase(proveedor.pais)} del proveedor.`, 'proveedor.nifCif');
-    if (!numero.trim()) return falta('Escribe el número que puso el proveedor en su factura.', 'numeroFacturaProveedor');
-    if (!fechaEmision) return falta('Falta la fecha de la factura.', 'fechaEmision');
-    if (rect) {
-      const f = faltaEnBloque(rect, esAbono);
-      if (f) return falta(f.mensaje, f.campo);
-    }
-    for (let i = 0; i < lineas.length; i++) {
-      if (!lineas[i].descripcion.trim()) return falta(`Falta la descripción de la línea ${i + 1}.`, `lineas.${i}.descripcion`);
-      if (!Number.isFinite(valores[i].cantidad) || valores[i].cantidad <= 0) return falta(`Revisa la cantidad de la línea ${i + 1}.`, `lineas.${i}.cantidad`);
-      if (!Number.isFinite(valores[i].precioUnitario)) return falta(`Revisa el precio de la línea ${i + 1}.`, `lineas.${i}.precioUnitario`);
-    }
-    if (rect && sustitucion) {
-      const i = rect.lineasOriginal.findIndex((l) => !Number.isFinite(parseImporte(l.precio)) || !(parseImporte(l.cantidad) > 0));
-      if (i >= 0) return falta(`Revisa la línea ${i + 1} de la factura original.`, `rectificativa.importesOriginales.lineas.${i}.precioUnitario`);
-    }
-    // Un aumento de más de la mitad de la original suele ser una sustitución tomada por diferencias.
-    const totalOriginal = rect?.originales.length === 1 ? rect.originales[0].total : undefined;
-    if (rect?.tipo === 'I' && rect.sentido === 'AUMENTA' && totalOriginal && totalOriginal > 0 && totales.total > totalOriginal * 0.5 && !opciones.confirmar303) {
-      const ok = window.confirm(
-        `¿Seguro que es un aumento de ${fmt(totales.total)} sobre una factura de ${fmt(totalOriginal)}?\n\nSi la rectificativa trae la factura corregida entera, elige «Por sustitución».`,
-      );
-      if (!ok) return;
-    }
-
-    const cuentaGlobal = cuenta.trim();
-    // Lineas con su signo y, en un abono, la cuenta que toca por la causa.
-    const lineasCuerpo: LineaCuerpo[] = lineas.map((l, i) => {
-      const porDefecto = rect ? cuentaPorDefecto(l).codigo : null;
-      const cuentaLinea = l.cuenta ?? (porDefecto && porDefecto !== (cuentaGlobal || TIPO_GASTO_INFO[tipoGasto].cuenta) ? porDefecto : undefined);
-      return {
-        descripcion: l.descripcion.trim(),
-        cantidad: valores[i].cantidad,
-        precioUnitario: valores[i].precioUnitario,
-        descuentoPorcentaje: l.descuento,
-        tipoIva: l.tipoIva,
-        tipoRetencion: valores[i].tipoRetencion,
-        // La cuenta propia de la linea manda sobre la de la factura.
-        ...(cuentaLinea ? { cuenta: cuentaLinea } : {}),
-        // IVA deducible: solo si no es el 100 % o si viene de la original (sin él, el servidor hereda o pone 100).
-        ...(l.porcentajeDeducible !== 100 || l.deducibleDeOriginal ? { porcentajeDeducible: l.porcentajeDeducible } : {}),
-      };
-    });
-    const cuerpo: Record<string, unknown> = {
-      proveedor:
-        proveedor.tipo === 'existente'
-          ? { id: proveedor.id }
-          : {
-              nuevo: {
-                nombreFiscal: proveedor.nombreFiscal.trim(),
-                nifCif: proveedor.nifCif.trim(),
-                pais: proveedor.pais,
-                ...(proveedor.direccion.trim() ? { direccion: proveedor.direccion.trim() } : {}),
-                ...(proveedor.cp.trim() ? { cp: proveedor.cp.trim() } : {}),
-                ...(proveedor.municipio.trim() ? { municipio: proveedor.municipio.trim() } : {}),
-                ...(proveedor.provincia.trim() ? { provincia: proveedor.provincia.trim() } : {}),
-              },
-            },
-      numeroFacturaProveedor: numero.trim(),
-      fechaEmision,
-      ...(fechaVencimiento ? { fechaVencimiento } : {}),
-      ...(mostrarRegistro && fechaRegistro ? { fechaRegistro } : {}),
-      tipoGasto,
-      ...(cuentaGlobal ? { cuentaGasto: cuentaGlobal } : {}),
-      lineas: lineasCuerpo,
-      ...(observaciones.trim() ? { observaciones: observaciones.trim() } : {}),
-      // Siempre en una factura normal: null la quita (si no llega, el servidor conserva la que tenía).
-      ...(rect ? {} : { tipoIvaIsp: conIsp ? tipoIvaIsp : null }),
-      // Igual: null = el 21 % (y lo quita si el proveedor ya no es de la UE).
-      ...(rect ? {} : { tipoIvaIntra: esIntra ? tipoIvaIntra : null }),
-      ...(modo === 'lector' && Number.isFinite(totalDoc) ? { totalDocumento: totalDoc } : {}),
-      ...(extra ?? {}),
-      // Por sustitucion, las lineas son las de la factura corregida (el servidor calcula la diferencia).
-      ...(rect ? { rectificativa: bloqueParaEnviar(rect, { lineasCorregidas: sustitucion ? lineasCuerpo : undefined, abono: esAbono, confirmaRectificar303: opciones.confirmar303 }) } : {}),
-    };
-
+  /** Envia el cuerpo (alta, corrección o lector) y trata los errores del servidor. */
+  const enviarCuerpo = async (cuerpo: Record<string, unknown>) => {
     setGuardando(true);
     try {
       // Compra intracomunitaria con el IVA en un periodo cuyo 303 presenta la gestoría: se pregunta y se repite.
@@ -783,6 +747,130 @@ export default function FormFacturaGasto({
     }
   };
 
+  const guardar = async (e?: React.FormEvent, opciones: { confirmar303?: boolean } = {}) => {
+    e?.preventDefault();
+    setError('');
+    setCampoError(undefined);
+    setFacturaRepetidaId(null);
+    setProveedorRepetidoId(null);
+    setConflicto(null);
+
+    // Comprobaciones que el usuario entiende mejor aqui (el servidor repite todas).
+    const falta = (mensaje: string, campo: string) => {
+      setError(mensaje);
+      setCampoError(campo);
+      setIntentoFallido((n) => n + 1);
+    };
+    if (!proveedor) return falta('Elige el proveedor de la factura o da de alta uno nuevo.', 'proveedor');
+    if (proveedor.tipo === 'nuevo' && !proveedor.nombreFiscal.trim()) return falta('Escribe el nombre del proveedor.', 'proveedor.nombreFiscal');
+    if (proveedor.tipo === 'nuevo' && !proveedor.nifCif.trim()) return falta(`Escribe el ${numeroFiscalEnFrase(proveedor.pais)} del proveedor.`, 'proveedor.nifCif');
+    if (!numero.trim()) return falta(esDua ? 'Escribe el número del DUA.' : 'Escribe el número que puso el proveedor en su factura.', 'numeroFacturaProveedor');
+    if (!fechaEmision) return falta(esDua ? 'Falta la fecha de admisión del DUA.' : 'Falta la fecha de la factura.', 'fechaEmision');
+    const proveedorCuerpo =
+      proveedor.tipo === 'existente'
+        ? { id: proveedor.id }
+        : {
+            nuevo: {
+              nombreFiscal: proveedor.nombreFiscal.trim(),
+              nifCif: proveedor.nifCif.trim(),
+              pais: proveedor.pais,
+              ...(proveedor.direccion.trim() ? { direccion: proveedor.direccion.trim() } : {}),
+              ...(proveedor.cp.trim() ? { cp: proveedor.cp.trim() } : {}),
+              ...(proveedor.municipio.trim() ? { municipio: proveedor.municipio.trim() } : {}),
+              ...(proveedor.provincia.trim() ? { provincia: proveedor.provincia.trim() } : {}),
+            },
+          };
+    // Lo que llevan igual la factura y el DUA.
+    const cabeceraCuerpo = {
+      proveedor: proveedorCuerpo,
+      numeroFacturaProveedor: numero.trim(),
+      fechaEmision,
+      ...(fechaVencimiento ? { fechaVencimiento } : {}),
+      ...(mostrarRegistro && fechaRegistro ? { fechaRegistro } : {}),
+      tipoGasto,
+      ...(observaciones.trim() ? { observaciones: observaciones.trim() } : {}),
+    };
+    // DUA: solo la base del DUA, el tipo y, si se escribe, su cuota. Sin inversión del sujeto pasivo ni cuenta.
+    if (esDua) {
+      for (let i = 0; i < lineasDua.length; i++) {
+        if (!(valoresDua[i].base > 0)) return falta(`Revisa la base imponible del DUA de la línea ${i + 1}.`, `lineas.${i}.baseImportacion`);
+        const escrita = valoresDua[i].escrita;
+        if (escrita !== undefined && !Number.isFinite(escrita)) return falta(`Revisa la cuota del DUA de la línea ${i + 1}.`, `lineas.${i}.cuota`);
+      }
+      return enviarCuerpo({
+        ...cabeceraCuerpo,
+        importacionDua: true,
+        lineas: lineasDua.map((l, i) => ({
+          descripcion: l.descripcion.trim() || DESCRIPCION_DUA,
+          baseImportacion: valoresDua[i].base,
+          tipoIva: l.tipoIva,
+          ...(valoresDua[i].escrita !== undefined ? { cuota: valoresDua[i].escrita } : {}),
+        })),
+      });
+    }
+    if (rect) {
+      const f = faltaEnBloque(rect, esAbono);
+      if (f) return falta(f.mensaje, f.campo);
+    }
+    for (let i = 0; i < lineas.length; i++) {
+      if (!lineas[i].descripcion.trim()) return falta(`Falta la descripción de la línea ${i + 1}.`, `lineas.${i}.descripcion`);
+      if (!Number.isFinite(valores[i].cantidad) || valores[i].cantidad <= 0) return falta(`Revisa la cantidad de la línea ${i + 1}.`, `lineas.${i}.cantidad`);
+      if (!Number.isFinite(valores[i].precioUnitario)) return falta(`Revisa el precio de la línea ${i + 1}.`, `lineas.${i}.precioUnitario`);
+    }
+    if (rect && sustitucion) {
+      const i = rect.lineasOriginal.findIndex((l) => !Number.isFinite(parseImporte(l.precio)) || !(parseImporte(l.cantidad) > 0));
+      if (i >= 0) return falta(`Revisa la línea ${i + 1} de la factura original.`, `rectificativa.importesOriginales.lineas.${i}.precioUnitario`);
+    }
+    // Un aumento de más de la mitad de la original suele ser una sustitución tomada por diferencias.
+    const totalOriginal = rect?.originales.length === 1 ? rect.originales[0].total : undefined;
+    if (rect?.tipo === 'I' && rect.sentido === 'AUMENTA' && totalOriginal && totalOriginal > 0 && totales.total > totalOriginal * 0.5 && !opciones.confirmar303) {
+      const ok = window.confirm(
+        `¿Seguro que es un aumento de ${fmt(totales.total)} sobre una factura de ${fmt(totalOriginal)}?\n\nSi la rectificativa trae la factura corregida entera, elige «Por sustitución».`,
+      );
+      if (!ok) return;
+    }
+
+    const cuentaGlobal = cuenta.trim();
+    // Lineas con su signo y, en un abono, la cuenta que toca por la causa.
+    const lineasCuerpo: LineaCuerpo[] = lineas.map((l, i) => {
+      const porDefecto = rect ? cuentaPorDefecto(l).codigo : null;
+      const cuentaLinea = l.cuenta ?? (porDefecto && porDefecto !== (cuentaGlobal || TIPO_GASTO_INFO[tipoGasto].cuenta) ? porDefecto : undefined);
+      return {
+        descripcion: l.descripcion.trim(),
+        cantidad: valores[i].cantidad,
+        precioUnitario: valores[i].precioUnitario,
+        descuentoPorcentaje: l.descuento,
+        tipoIva: l.tipoIva,
+        tipoRetencion: valores[i].tipoRetencion,
+        // La cuenta propia de la linea manda sobre la de la factura.
+        ...(cuentaLinea ? { cuenta: cuentaLinea } : {}),
+        // IVA deducible: solo si no es el 100 % o si viene de la original (sin él, el servidor hereda o pone 100).
+        ...(l.porcentajeDeducible !== 100 || l.deducibleDeOriginal ? { porcentajeDeducible: l.porcentajeDeducible } : {}),
+      };
+    });
+    const cuerpo: Record<string, unknown> = {
+      proveedor: proveedorCuerpo,
+      numeroFacturaProveedor: numero.trim(),
+      fechaEmision,
+      ...(fechaVencimiento ? { fechaVencimiento } : {}),
+      ...(mostrarRegistro && fechaRegistro ? { fechaRegistro } : {}),
+      tipoGasto,
+      ...(cuentaGlobal ? { cuentaGasto: cuentaGlobal } : {}),
+      lineas: lineasCuerpo,
+      ...(observaciones.trim() ? { observaciones: observaciones.trim() } : {}),
+      // Siempre en una factura normal: null la quita (si no llega, el servidor conserva la que tenía).
+      ...(rect ? {} : { tipoIvaIsp: conIsp ? tipoIvaIsp : null }),
+      // Igual: null = el 21 % (y lo quita si el proveedor ya no es de la UE).
+      ...(rect ? {} : { tipoIvaIntra: esIntra ? tipoIvaIntra : null }),
+      ...(modo === 'lector' && Number.isFinite(totalDoc) ? { totalDocumento: totalDoc } : {}),
+      ...(extra ?? {}),
+      // Por sustitucion, las lineas son las de la factura corregida (el servidor calcula la diferencia).
+      ...(rect ? { rectificativa: bloqueParaEnviar(rect, { lineasCorregidas: sustitucion ? lineasCuerpo : undefined, abono: esAbono, confirmaRectificar303: opciones.confirmar303 }) } : {}),
+    };
+
+    await enviarCuerpo(cuerpo);
+  };
+
   /** 409 «Ya existe un proveedor con ese NIF»: se elige el que ya esta dado de alta. */
   const usarProveedorExistente = async () => {
     if (!proveedorRepetidoId) return;
@@ -797,7 +885,7 @@ export default function FormFacturaGasto({
     }
   };
 
-  const textoBoton = modo === 'editar' ? 'Guardar cambios' : rect ? (modo === 'lector' ? 'Registrar abono' : 'Guardar abono') : modo === 'lector' ? 'Registrar factura' : 'Guardar factura';
+  const textoBoton = modo === 'editar' ? 'Guardar cambios' : esDua ? 'Guardar DUA' : rect ? (modo === 'lector' ? 'Registrar abono' : 'Guardar abono') : modo === 'lector' ? 'Registrar factura' : 'Guardar factura';
   /**
    * Rejillas de los datos de la factura. En el lector el formulario ocupa media
    * pantalla, pero estas rejillas cambian con el ancho de la ventana: a 1280 px
@@ -853,11 +941,43 @@ export default function FormFacturaGasto({
             Tu empresa no está establecida en España: sus gastos van sin IVA español y sin retención de IRPF.
           </p>
         ) : (
-          proveedorExtranjero && (
+          proveedorExtranjero &&
+          !esDua && (
             <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-              Proveedor de fuera de España: la factura va sin IVA español y sin retención. Si es un servicio, marca la inversión del sujeto pasivo.
+              Proveedor de fuera de España: la factura va sin IVA español y sin retención. Si es un servicio, marca la inversión del sujeto pasivo. Si son bienes importados,
+              el IVA que pagaste en la aduana se registra aparte, como DUA de importación.
             </p>
           )
+        )}
+        {puedeDua && (
+          <div className="mt-3 text-sm">
+            <label className="inline-flex items-center gap-2 text-slate-700">
+              <input
+                id="fg-dua"
+                type="checkbox"
+                checked={dua}
+                // Al corregir, un DUA sigue siendo DUA y una factura sigue siendo factura: se anula y se registra de nuevo.
+                disabled={modo === 'editar'}
+                onChange={(e) => {
+                  setDua(e.target.checked);
+                  if (e.target.checked) {
+                    setTipoGasto('COMPRA');
+                    setTipoIvaIsp(null);
+                    setTipoIvaIntra(null);
+                  }
+                }}
+                {...marca('importacionDua')}
+              />
+              Es un DUA de importación (IVA pagado en aduana)
+            </label>
+            {esDua && (
+              <p className={ayuda}>
+                Registra aquí solo el IVA del DUA. La mercancía va en la factura del proveedor extranjero (IVA 0 %) y los honorarios del transitario en su factura. Si
+                tienes el diferimiento del IVA de importación, no uses esto: consúltalo con tu asesor.
+              </p>
+            )}
+            {modo === 'editar' && <p className={ayuda}>No se puede cambiar al corregir: para convertirlo, anúlalo y regístralo de nuevo.</p>}
+          </div>
         )}
         {puedeIsp && (
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
@@ -926,11 +1046,11 @@ export default function FormFacturaGasto({
 
       {/* 2. Datos de la factura */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 md:p-6">
-        <h2 className="mb-4 text-base font-semibold text-slate-900">{rect ? 'Datos de la rectificativa' : 'Datos de la factura'}</h2>
+        <h2 className="mb-4 text-base font-semibold text-slate-900">{rect ? 'Datos de la rectificativa' : esDua ? 'Datos del DUA' : 'Datos de la factura'}</h2>
         <div className={R.datos}>
           <div className={R.datosAncho}>
             <label htmlFor="fg-numero" className={etiqueta}>
-              Nº de factura del proveedor *
+              {esDua ? 'Nº del DUA *' : 'Nº de factura del proveedor *'}
             </label>
             <input
               id="fg-numero"
@@ -941,11 +1061,15 @@ export default function FormFacturaGasto({
               className={campoBase}
               autoComplete="off"
             />
-            <p className={ayuda}>El número que aparece en la factura. Si es un ticket sin número, escribe el número del ticket o la fecha y la hora que aparecen.</p>
+            <p className={ayuda}>
+              {esDua
+                ? 'El número del DUA (el MRN o número de admisión que figura en el documento de la aduana).'
+                : 'El número que aparece en la factura. Si es un ticket sin número, escribe el número del ticket o la fecha y la hora que aparecen.'}
+            </p>
           </div>
           <div>
             <label htmlFor="fg-fecha" className={etiqueta}>
-              Fecha de la factura *
+              {esDua ? 'Fecha de admisión del DUA *' : 'Fecha de la factura *'}
             </label>
             <input id="fg-fecha" type="date" value={fechaEmision} onChange={(e) => cambiarFecha(e.target.value)} {...marcaCon(marcaLeida('fechaEmision', fechaEmision), 'fechaEmision')} className={campoBase} />
           </div>
@@ -998,7 +1122,8 @@ export default function FormFacturaGasto({
           )}
         </div>
 
-        <fieldset id="fg-tipo" tabIndex={-1} className="mt-5 focus:outline-none" {...marca('tipoGasto')}>
+        {/* Un DUA no es gasto: no lleva tipo de gasto ni cuenta (se envía «Compra», que el servidor no usa para el asiento). */}
+        <fieldset id="fg-tipo" tabIndex={-1} className={esDua ? 'hidden' : 'mt-5 focus:outline-none'} {...marca('tipoGasto')}>
           <legend className={etiqueta}>Tipo de gasto *</legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {TIPOS_GASTO.map((t) => (
@@ -1035,7 +1160,7 @@ export default function FormFacturaGasto({
           )}
         </fieldset>
 
-        <div className="mt-4">
+        <div className={esDua ? 'hidden' : 'mt-4'}>
           <button type="button" onClick={() => setMostrarCuenta((v) => !v)} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline">
             {mostrarCuenta ? <CaretDown size={14} /> : <CaretRight size={14} />} Cuenta contable
             {!mostrarCuenta && <span className="font-normal text-slate-500">: {cuenta.trim() || TIPO_GASTO_INFO[tipoGasto].cuenta}</span>}
@@ -1084,8 +1209,106 @@ export default function FormFacturaGasto({
         />
       )}
 
+      {/* 3b. DUA de importación: base del DUA, tipo y cuota (sin precio, cantidad, retención ni cuenta) */}
+      {esDua && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4 md:p-6">
+          <h2 className="mb-1 text-base font-semibold text-slate-900">IVA del DUA</h2>
+          <p className="mb-4 text-sm text-slate-600">
+            Una línea por tipo de IVA, con la base imponible y la cuota que pone el DUA. La cuota se calcula si la dejas vacía.
+          </p>
+          <div className="flex flex-col gap-4">
+            {lineasDua.map((l, i) => {
+              const c = `lineas.${i}`;
+              const v = valoresDua[i];
+              return (
+                <div key={l.clave} className="grid grid-cols-1 gap-3 border-b border-slate-100 pb-4 sm:grid-cols-[1fr_9rem_6rem_9rem_auto] sm:items-end">
+                  <div>
+                    <label htmlFor={`fg-desc-${l.clave}`} className={etiqueta}>
+                      Descripción
+                    </label>
+                    <input id={`fg-desc-${l.clave}`} value={l.descripcion} onChange={(e) => cambiarLineaDua(l.clave, { descripcion: e.target.value })} {...marca(`${c}.descripcion`)} className={campoBase} />
+                  </div>
+                  <div>
+                    <label htmlFor={`fg-dbase-${l.clave}`} className={etiqueta}>
+                      Base imponible del DUA
+                    </label>
+                    <input
+                      id={`fg-dbase-${l.clave}`}
+                      inputMode="decimal"
+                      value={l.base}
+                      placeholder="0,00"
+                      onChange={(e) => cambiarLineaDua(l.clave, { base: e.target.value })}
+                      {...marca(`${c}.baseImportacion`)}
+                      className={`${campoBase} text-right`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor={`fg-iva-${l.clave}`} className={etiqueta}>
+                      Tipo
+                    </label>
+                    <select id={`fg-iva-${l.clave}`} value={l.tipoIva} onChange={(e) => cambiarLineaDua(l.clave, { tipoIva: Number(e.target.value) })} {...marca(`${c}.tipoIva`)} className={campoBase}>
+                      {TIPOS_IVA_DUA.map((t) => (
+                        <option key={t} value={t}>
+                          {t} %
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor={`fg-dcuota-${l.clave}`} className={etiqueta}>
+                      Cuota del DUA
+                    </label>
+                    <input
+                      id={`fg-dcuota-${l.clave}`}
+                      inputMode="decimal"
+                      value={l.cuota}
+                      placeholder={Number.isFinite(v.calculada) ? numeroATexto(v.calculada) : '0,00'}
+                      onChange={(e) => cambiarLineaDua(l.clave, { cuota: e.target.value })}
+                      {...marca(`${c}.cuota`)}
+                      className={`${campoBase} text-right`}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLineasDua((ls) => (ls.length > 1 ? ls.filter((x) => x.clave !== l.clave) : ls))}
+                    disabled={lineasDua.length === 1}
+                    className={CONCEPTOS.papelera}
+                    aria-label={`Quitar la línea ${i + 1}`}
+                    title="Quitar la línea"
+                  >
+                    <Trash size={18} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => setLineasDua((ls) => [...ls, { clave: siguienteClave++, descripcion: DESCRIPCION_DUA, base: '', tipoIva: 10, cuota: '' }])}
+            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-600 hover:text-accent-700"
+          >
+            <Plus size={16} /> Añadir otro tipo de IVA
+          </button>
+          <dl className="mt-5 ml-auto flex w-full max-w-sm flex-col gap-1 border-t border-slate-200 pt-4 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-slate-600">Base imponible del DUA (informativa)</dt>
+              <dd className="font-mono text-slate-900">{fmt(totalesDua.base)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-600">Cuota del IVA</dt>
+              <dd className="font-mono text-slate-900">{fmt(totalesDua.cuota)}</dd>
+            </div>
+            <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-semibold">
+              <dt className="text-slate-900">A pagar: la cuota</dt>
+              <dd className="font-mono text-slate-900">{fmt(totalesDua.cuota)}</dd>
+            </div>
+            <p className="text-xs text-slate-500">La base no es gasto (ya lo es la factura del proveedor): solo sirve para las casillas [32]/[33] del 303.</p>
+          </dl>
+        </section>
+      )}
+
       {/* 3. Lineas */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 md:p-6">
+      <section className={`rounded-xl border border-slate-200 bg-white p-4 md:p-6${esDua ? ' hidden' : ''}`}>
         <h2 className={`${textoConceptos ? 'mb-1' : 'mb-4'} text-base font-semibold text-slate-900`}>{sustitucion ? 'Factura corregida' : 'Conceptos'}</h2>
         {textoConceptos && <p className="mb-4 text-sm text-slate-600">{textoConceptos}</p>}
         <div className={L.contenedor}>
@@ -1735,6 +1958,7 @@ const ID_CAMPO: Record<string, string> = {
   tipoGasto: 'fg-tipo',
   tipoIvaIsp: 'fg-isp',
   tipoIvaIntra: 'fg-intra',
+  importacionDua: 'fg-dua',
   cuentaGasto: 'fg-cuenta',
   observaciones: 'fg-obs',
   totalDocumento: 'fg-totaldoc',
@@ -1742,6 +1966,8 @@ const ID_CAMPO: Record<string, string> = {
 
 const ID_LINEA: Record<string, string> = {
   descripcion: 'fg-desc',
+  baseImportacion: 'fg-dbase',
+  cuota: 'fg-dcuota',
   cantidad: 'fg-cant',
   precioUnitario: 'fg-precio',
   descuentoPorcentaje: 'fg-precio',

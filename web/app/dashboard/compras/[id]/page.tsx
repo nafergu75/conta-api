@@ -342,10 +342,18 @@ export default function GastoDetailPage() {
               <dd className="font-semibold text-slate-900">IVA de la adquisición intracomunitaria al {gasto.tipoIvaIntra} %</dd>
             </div>
           ) : null}
-          <div>
-            <dt className="text-sm text-slate-600">Cuenta</dt>
-            <dd className="font-mono font-semibold text-slate-900">{cuenta ?? '—'}</dd>
-          </div>
+          {/* Un DUA no es gasto: no tiene cuenta de gasto (su asiento es 472 contra el acreedor). */}
+          {gasto.importacionDua ? (
+            <div>
+              <dt className="text-sm text-slate-600">IVA</dt>
+              <dd className="font-semibold text-slate-900">IVA de importación pagado en la aduana (casillas [32]/[33] del 303)</dd>
+            </div>
+          ) : (
+            <div>
+              <dt className="text-sm text-slate-600">Cuenta</dt>
+              <dd className="font-mono font-semibold text-slate-900">{cuenta ?? '—'}</dd>
+            </div>
+          )}
           <div>
             <dt className="text-sm text-slate-600">Proveedor</dt>
             <dd className="break-words text-slate-900">
@@ -360,8 +368,21 @@ export default function GastoDetailPage() {
       {/* Lineas */}
       <div className="mb-6 overflow-hidden rounded-lg border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-4 py-3 md:px-6">
-          <h2 className="text-lg font-semibold text-slate-900">Conceptos</h2>
+          <h2 className="text-lg font-semibold text-slate-900">{gasto.importacionDua ? 'IVA del DUA' : 'Conceptos'}</h2>
         </div>
+        {gasto.importacionDua ? (
+          <ul className="divide-y divide-slate-200">
+            {gasto.lineas.map((l) => (
+              <li key={l.id} className="flex flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between md:px-6">
+                <span className="break-words font-medium text-slate-900">{l.descripcion}</span>
+                <span className="text-slate-600">
+                  Base del DUA <span className="font-mono">{fmt(l.baseImportacion ?? 0)}</span> · IVA {l.tipoIva} %: <span className="font-mono">{fmt(l.ivaImporte)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+        <>
         <table className="hidden w-full text-sm xl:table">
           <thead className="border-b border-slate-200 bg-slate-50">
             <tr>
@@ -410,14 +431,18 @@ export default function GastoDetailPage() {
             </li>
           ))}
         </ul>
+        </>
+        )}
       </div>
 
       {/* Totales */}
       <div className="mb-6 rounded-lg border border-slate-200 bg-slate-50 p-4 md:p-6">
         <dl className="space-y-2 text-slate-900">
           <div className="flex justify-between">
-            <dt>Base imponible</dt>
-            <dd className="font-mono font-semibold">{fmt(gasto.baseTotal)}</dd>
+            <dt>{gasto.importacionDua ? 'Base imponible del DUA (informativa)' : 'Base imponible'}</dt>
+            <dd className="font-mono font-semibold">
+              {fmt(gasto.importacionDua ? gasto.lineas.reduce((a, l) => a + Math.round((l.baseImportacion ?? 0) * 100), 0) / 100 : gasto.baseTotal)}
+            </dd>
           </div>
           <div className="flex justify-between">
             <dt>IVA soportado</dt>
