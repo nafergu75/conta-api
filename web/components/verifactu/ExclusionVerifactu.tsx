@@ -4,15 +4,13 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import Link from 'next/link';
 import { CheckCircle, SignOut, WarningCircle } from '@phosphor-icons/react';
 import { campoDelError, errorMessage } from '@/lib/api';
-import { fechaLarga, verifactuApi, type EstadoExclusion, type EstadoVerifactu } from '@/lib/verifactu';
+import { verifactuApi, type EstadoExclusion, type EstadoVerifactu } from '@/lib/verifactu';
 import DialogoConfirmar from './DialogoConfirmar';
 import { BOTON_PRINCIPAL, CAMPO, TARJETA, TITULO_SECCION } from './estilos';
 
 type Opcion = 'NINGUNA' | 'SII' | 'FORAL';
 
 const MOTIVO_MAX = 500;
-/** Desde cuándo bloquea la app la emisión sin VERI*FACTU (sociedades). */
-const INICIO_BLOQUEO = '2027-01-01';
 
 const aOpcion = (m: EstadoExclusion['motivoExclusion']): Opcion => m ?? 'NINGUNA';
 
@@ -284,7 +282,7 @@ export default function ExclusionVerifactu({
           onCancelar={() => setConfirmar(false)}
         >
           <p>
-            La app dejará de pedir VERI*FACTU para esta empresa y dejará emitir sus facturas sin él, también desde el {fechaLarga(INICIO_BLOQUEO)}.
+            La app dejará de pedir VERI*FACTU para esta empresa y dejará emitir sus facturas sin él, también cuando VERI*FACTU sea obligatorio.
           </p>
           <p>Hazlo solo si la gestoría ha confirmado que {opcion === 'SII' ? 'lleva los libros del IVA por el SII' : 'tributa en el País Vasco o en Navarra'}.</p>
         </DialogoConfirmar>
