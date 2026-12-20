@@ -14,6 +14,7 @@ import { anioOTodosDeUrl, ponerEnUrl } from '@/lib/urlEstado';
 import { AlertCard } from '@/components/dashboard/AlertCard';
 import { AvisoArranque } from '@/components/contabilidad/AvisoArranque';
 import AvisoCertificadoPanel from '@/components/verifactu/AvisoCertificadoPanel';
+import { AvisoVentasSinAsiento } from '@/components/dashboard/AvisoVentasSinAsiento';
 import { arranqueApi } from '@/lib/arranque';
 import { CobrosClientes } from '@/components/dashboard/CobrosClientes';
 import { UltimasFacturas } from '@/components/dashboard/UltimasFacturas';
@@ -332,6 +333,8 @@ export default function DashboardPage() {
 
         {acceso?.arranque && <AvisoArranque />}
         {acceso?.verifactu && <AvisoCertificadoPanel />}
+        {/* Ventas del año emitidas sin asiento (CAL-02): mismos permisos que la ruta. */}
+        {acceso?.cobros && <AvisoVentasSinAsiento anio={selectedYear} moneda={moneda} />}
         {sinAccesoResumen && (
           <div role="status" className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
             {soloVentasPorCliente
