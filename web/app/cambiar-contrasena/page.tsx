@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle } from '@phosphor-icons/react';
 import FormCambiarContrasena, { type ResultadoLogin } from '@/components/cuenta/FormCambiarContrasena';
-import { actualizarPermisos, clearSession, getToken, getUser, marcarContrasenaCambiada } from '@/lib/auth';
+import { actualizarPermisos, cerrarSesion, getToken, getUser, marcarContrasenaCambiada } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
 
 /**
@@ -55,7 +55,7 @@ export default function CambiarContrasenaPage() {
   }
 
   function salir() {
-    clearSession();
+    cerrarSesion();
     router.replace('/login');
   }
 

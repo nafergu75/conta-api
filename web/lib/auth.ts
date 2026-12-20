@@ -193,6 +193,30 @@ export function rolEnEmpresaActiva(user: SessionUser | null): string | null {
   return null;
 }
 
+/**
+ * «Cerrar sesión»: avisa al servidor para que el token deje de valer YA (si no,
+ * seguiría sirviendo hasta caducar, por ejemplo a quien lo hubiera copiado) y
+ * limpia este navegador. El aviso no se espera ni bloquea: sin red, la sesión
+ * se cierra igual aquí. `keepalive` deja que la petición termine aunque la
+ * página cambie a /login.
+ */
+export function cerrarSesion() {
+  const token = getToken();
+  if (token) {
+    try {
+      void fetch('/api/conta/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: '{}',
+        keepalive: true,
+      }).catch(() => undefined);
+    } catch {
+      // Sin fetch o sin red: el cierre local sigue.
+    }
+  }
+  clearSession();
+}
+
 export function clearSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);

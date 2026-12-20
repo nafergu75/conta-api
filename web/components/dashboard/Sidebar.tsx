@@ -42,7 +42,7 @@ import {
 import type { Icon } from '@phosphor-icons/react';
 import { NAV_GROUPS } from './nav';
 import { EmpresaSelector } from './EmpresaSelector';
-import { clearSession, EVENTO_SESION, getUser, rolEnEmpresaActiva, tieneAlgunPermiso, type SessionUser } from '@/lib/auth';
+import { EVENTO_SESION, getUser, rolEnEmpresaActiva, tieneAlgunPermiso, type SessionUser, cerrarSesion as cerrarSesionEnServidor } from '@/lib/auth';
 import { aplicarTema, temaActual, type Tema } from '@/lib/tema';
 import { useEmpresaEspanola } from '@/lib/fiscal';
 
@@ -137,7 +137,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   }, []);
 
   function cerrarSesion() {
-    clearSession();
+    cerrarSesionEnServidor();
     onNavigate?.();
     router.replace('/login');
   }
