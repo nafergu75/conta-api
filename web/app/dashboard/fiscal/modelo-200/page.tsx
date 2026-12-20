@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { Declaraciones } from '../components/Declaraciones';
+import { AsientoImpuestoSociedades } from '../components/AsientoImpuestoSociedades';
 import { AvisoEjercicioEnCurso } from '../components/AvisosModelo';
 import { useEjercicioAnual } from '../components/periodoModelo';
 import { importeParaEnviar } from '@/lib/moneda';
@@ -257,6 +258,9 @@ function Modelo200() {
         <p className="text-xs text-slate-500">La persona de contacto y el teléfono para incidencias son los de Más &gt; Datos de la empresa, apartado Contacto.</p>
         <Declaraciones codigo="200" ejercicio={ejercicio} opcionesPresentar={opcionesDe(aplicados)} recarga={recarga} onCambio={() => setRecarga((n) => n + 1)} />
       </div>
+
+      {/* Las mismas opciones que el borrador de arriba, para que la cuota coincida. */}
+      <AsientoImpuestoSociedades ejercicio={ejercicio} opciones={opcionesDe(aplicados)} recarga={recarga} />
     </div>
   );
 }

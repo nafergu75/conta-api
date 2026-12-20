@@ -11,6 +11,7 @@ import { CargandoModelo, ErrorModelo } from '../components/BorradorAeat';
 import { Casillas303, type Casilla303 } from '../components/Casillas303';
 import { AvisosModelo } from '../components/AvisosModelo';
 import { Declaraciones } from '../components/Declaraciones';
+import { LiquidacionIva } from '../components/LiquidacionIva';
 import { Tooltip } from '../components/Tooltip';
 import { formatoImporte, importeParaEnviar } from '@/lib/moneda';
 
@@ -485,6 +486,9 @@ function Modelo303() {
         {!gestoria && (
           <Declaraciones codigo="303" ejercicio={ejercicio} periodo={periodo} opcionesPresentar={opcionesPresentar(opciones)} onCambio={() => setRecarga((n) => n + 1)} />
         )}
+
+        {/* Con el 303 presentado: el asiento de liquidación del IVA. */}
+        {presentado && <LiquidacionIva ejercicio={ejercicio} periodo={periodo} recarga={recarga} />}
       </div>
     </div>
   );

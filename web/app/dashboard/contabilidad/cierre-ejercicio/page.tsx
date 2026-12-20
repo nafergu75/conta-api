@@ -10,6 +10,7 @@ import { boton, botonSecundario, campo, Dato, eur, fechaEs, Mensajes, num } from
 import SelectorAnio from '@/components/SelectorAnio';
 import { anioDeTexto, anioEspana, rangoAnios } from '@/lib/anios';
 import { useAniosEmpresa } from '@/lib/useAniosEmpresa';
+import { AplicacionResultado } from '@/components/contabilidad/AplicacionResultado';
 
 /**
  * Cierre del ejercicio y traspaso de saldos: regularizacion (6/7 a la 129),
@@ -359,6 +360,8 @@ export default function CierreEjercicioPage() {
                 </p>
               )
             ))}
+          {/* Con el ejercicio cerrado: el reparto del resultado que aprueba la junta (al anularlo o apuntarlo cambia si se puede deshacer el cierre). */}
+          <AplicacionResultado ejercicio={vista.ejercicio} onCambio={cargar} />
         </div>
       )}
     </div>
