@@ -36,6 +36,7 @@ interface Notas {
   partesVinculadas: string;
   hechosPosteriores: string;
   otraInformacion: string;
+  capitalTitulos: string;
 }
 
 const SOCIEDAD_VACIA: Sociedad = {
@@ -62,6 +63,7 @@ const NOTAS_VACIAS: Notas = {
   partesVinculadas: '',
   hechosPosteriores: '',
   otraInformacion: '',
+  capitalTitulos: '',
 };
 
 const aTexto = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -257,6 +259,16 @@ export function DatosMemoria({ fyId, ejercicio, puedeEditar }: { fyId: string; e
             disabled={off}
             ancho="md:col-span-2"
             ayuda="Si no los hay: «no se han producido»."
+          />
+          <Campo
+            id="m-capital"
+            label="Acciones o participaciones (número y valor nominal)"
+            valor={notas.capitalTitulos}
+            onChange={nn('capitalTitulos')}
+            area
+            disabled={off}
+            ancho="md:col-span-2"
+            ayuda="Por ejemplo: 3.000 participaciones de 1 € de valor nominal."
           />
           <Campo id="m-otra" label="Otra información (opcional)" valor={notas.otraInformacion} onChange={nn('otraInformacion')} area disabled={off} ancho="md:col-span-2" />
         </div>

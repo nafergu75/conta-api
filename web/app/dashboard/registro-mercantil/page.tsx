@@ -102,6 +102,23 @@ interface Cuentas {
   filedAt: string | null;
   registryEntryNumber: string | null;
   csv: string | null;
+  /** Lo que se guardo al generar (bloqueos, avisos y XBRL desde ARI-05). */
+  dataJson?: {
+    bloqueos?: string[];
+    avisos?: string[];
+    avisosXbrl?: string[];
+    xbrl?: string | null;
+    xbrlNoGenerado?: string | null;
+    estados?: { balance?: { descuadre?: number }; sociedad?: { nif?: string } };
+  } | null;
+}
+
+interface ResultadoCuentas {
+  version: number;
+  status: string;
+  bloqueos?: string[];
+  avisos?: string[];
+  avisosXbrl?: string[];
 }
 
 const NOMBRE_LIBRO: Record<string, string> = {
@@ -207,7 +224,7 @@ export default function RegistroMercantilPage() {
 
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
-  const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error' | 'atencion'; texto: string; lineas?: string[] } | null>(null);
   const [ocupado, setOcupado] = useState('');
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   const [verMemoria, setVerMemoria] = useState(false);
@@ -301,12 +318,31 @@ export default function RegistroMercantilPage() {
       'ZIP con los libros en PDF preparado. No es el fichero de envío al Registro: carga cada PDF en el programa de legalización de libros de los Registradores, que genera la solicitud, y presenta desde allí con tu certificado.',
     );
 
-  const generarCuentas = () =>
-    accion(
-      'cuentas',
-      () => apiFetch(`/fiscal-years/${fyId}/annual-accounts/generate`, { method: 'POST', body: JSON.stringify({ modelo }) }),
-      'Cuentas anuales generadas.',
-    );
+  // No usa accion(): el aviso depende de la respuesta (bloqueos y avisos del servidor).
+  const generarCuentas = async () => {
+    setOcupado('cuentas');
+    setAviso(null);
+    try {
+      const r = await apiFetch<ResultadoCuentas>(`/fiscal-years/${fyId}/annual-accounts/generate`, {
+        method: 'POST',
+        body: JSON.stringify({ modelo }),
+      });
+      await Promise.all([cargarEjercicios(fyId || undefined), cargarDetalle(fyId)]);
+      const bloqueos = r.bloqueos ?? [];
+      const avisos = r.avisos ?? r.avisosXbrl ?? [];
+      if (bloqueos.length) {
+        setAviso({ tipo: 'atencion', texto: `Versión v${r.version} generada como BORRADOR. Antes de presentarla:`, lineas: [...bloqueos, ...avisos] });
+      } else if (avisos.length) {
+        setAviso({ tipo: 'atencion', texto: `Versión v${r.version} lista para presentar, con avisos:`, lineas: avisos });
+      } else {
+        setAviso({ tipo: 'ok', texto: `Versión v${r.version} lista para presentar.` });
+      }
+    } catch (e) {
+      setAviso({ tipo: 'error', texto: errorMessage(e) });
+    } finally {
+      setOcupado('');
+    }
+  };
 
   const descargar = (clave: string, ruta: string, nombre: string) =>
     accion(clave, () => apiDownload(ruta, nombre), 'Descarga iniciada.');
@@ -364,10 +400,23 @@ export default function RegistroMercantilPage() {
         <div
           role={aviso.tipo === 'error' ? 'alert' : 'status'}
           className={`flex items-start justify-between gap-4 rounded-lg border px-4 py-3 text-sm ${
-            aviso.tipo === 'ok' ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-700'
+            aviso.tipo === 'ok'
+              ? 'border-green-200 bg-green-50 text-green-800'
+              : aviso.tipo === 'atencion'
+                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                : 'border-red-200 bg-red-50 text-red-700'
           }`}
         >
-          {aviso.texto}
+          <div>
+            {aviso.texto}
+            {aviso.lineas && aviso.lineas.length > 0 && (
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {aviso.lineas.map((l, i) => (
+                  <li key={i}>{l}</li>
+                ))}
+              </ul>
+            )}
+          </div>
           <button onClick={() => setAviso(null)} aria-label="Cerrar aviso"><X size={16} /></button>
         </div>
       )}
@@ -595,7 +644,28 @@ export default function RegistroMercantilPage() {
                         </td>
                         <td className="py-2 pr-4">{MODELOS.find((m) => m.valor === c.modelo)?.label ?? c.modelo}</td>
                         <td className="py-2 pr-4 tabular-nums">{fecha(c.createdAt)}</td>
-                        <td className="py-2 pr-4"><Estado status={c.status} /></td>
+                        <td className="py-2 pr-4">
+                          <Estado status={c.status} />
+                          {c.dataJson?.bloqueos && c.dataJson.bloqueos.length > 0 && (
+                            <details className="mt-1 text-xs text-slate-600">
+                              <summary className="cursor-pointer">Por qué es borrador</summary>
+                              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                                {c.dataJson.bloqueos.map((b, i) => (
+                                  <li key={i}>{b}</li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
+                          {/* Versiones generadas antes de las comprobaciones (sin bloqueos guardados). */}
+                          {c.status === 'READY' &&
+                            c.dataJson?.estados &&
+                            c.dataJson.bloqueos === undefined &&
+                            ((c.dataJson?.estados?.balance?.descuadre ?? 0) !== 0 || !c.dataJson?.estados?.sociedad?.nif) && (
+                              <p className="mt-1 max-w-xs text-xs text-amber-700">
+                                Generada sin comprobaciones: el balance no cuadra o falta el NIF. Genera una versión nueva.
+                              </p>
+                            )}
+                        </td>
                         <td className="py-2 pr-4 font-mono">{c.registryEntryNumber ?? '—'}</td>
                         <td className="py-2 pr-4 tabular-nums">{fecha(c.filedAt)}</td>
                         <td className="py-2">
@@ -606,7 +676,7 @@ export default function RegistroMercantilPage() {
                             >
                               <DownloadSimple size={16} /> PDF
                             </button>
-                            {c.modelo !== 'NORMAL' && (
+                            {c.modelo !== 'NORMAL' && c.dataJson?.xbrl && (
                               <button
                                 onClick={() => descargar(`xbrl-${c.id}`, `/annual-accounts/${c.id}/xbrl`, `cuentas-anuales-${ejercicio.label}-v${c.version}.xbrl`)}
                                 className="flex items-center gap-1 font-medium text-blue-600 hover:text-blue-700"
@@ -614,6 +684,9 @@ export default function RegistroMercantilPage() {
                               >
                                 <DownloadSimple size={16} /> XBRL
                               </button>
+                            )}
+                            {c.dataJson?.xbrlNoGenerado && (
+                              <span className="text-slate-500" title={c.dataJson.xbrlNoGenerado}>XBRL no disponible</span>
                             )}
                             {/* Solo se presenta la ultima version; las anteriores quedan como historial. */}
                             {puedeEditar && c.isLatestVersion && (c.status === 'READY' || c.status === 'DEFECTOS') && (
