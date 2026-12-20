@@ -1499,13 +1499,20 @@ function PanelUsuario({
   const alternarAdmin = () => {
     const pregunta = usuario.esAdminGlobal
       ? `¿Quitar el modo administrador global a ${usuario.email}? Seguirá entrando en sus empresas con el perfil y los permisos que tenga en cada una.`
-      : `¿Dar el modo administrador global a ${usuario.email}? Verá TODAS las empresas con todos los permisos y podrá gestionar usuarios.`;
+      : `¿Dar el modo administrador global a ${usuario.email}? Verá TODAS las empresas con todos los permisos y podrá gestionar usuarios.\n\n` +
+        'Por seguridad se le creará una contraseña provisional nueva: la que tiene dejará de servir y se cerrarán sus sesiones. Tendrás que dársela tú.';
     if (!window.confirm(pregunta)) return;
+    setProvisional(null);
     hacer(
-      () => apiFetch(base, { method: 'PATCH', body: JSON.stringify({ esAdminGlobal: !usuario.esAdminGlobal }) }),
+      async () => {
+        const r = await apiFetch<UsuarioConProvisional>(base, { method: 'PATCH', body: JSON.stringify({ esAdminGlobal: !usuario.esAdminGlobal }) });
+        // Al dar el modo administrador el servidor genera una provisional: se enseña una vez.
+        if (r?.contrasenaProvisional) setProvisional(r.contrasenaProvisional);
+        return r;
+      },
       usuario.esAdminGlobal
         ? 'Ya no es administrador global.'
-        : 'Ahora es administrador global. Si tiene la sesión abierta, lo verá al recargar la página.',
+        : 'Ahora es administrador global, con una contraseña provisional nueva. Dásela tú: la anterior ya no sirve.',
     );
   };
 
