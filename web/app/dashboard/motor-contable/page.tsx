@@ -13,8 +13,10 @@ import { ToastContainer, type ToastType } from '@/components/dashboard/Toast';
 /**
  * Motor contable: listado de asientos. Por defecto enseña los que esperan
  * aprobación (borradores, como los del lector de gastos, y pendientes de
- * revisar). GET /accounting/journal-entries devuelve los asientos con sus
- * lineas, sin debe ni haber sumados: se suman aqui.
+ * revisar). GET /accounting/journal-entries va paginado (page y limit): una
+ * página de asientos y el total; el servidor ordena (primero los que esperan
+ * aprobación y, dentro, los más recientes arriba). Las líneas solo llevan debe
+ * y haber, sin sumar: se suman aquí.
  */
 
 interface LineaAsiento {
@@ -83,8 +85,11 @@ const ORIGEN: Record<string, string> = {
   HISTORICO_CIERRE: 'Cierre de la gestoría',
 };
 
-/** 'PENDIENTES' junta borradores y pendientes de revisar (el servidor filtra un estado cada vez). */
+/** 'PENDIENTES' junta borradores y pendientes de revisar (estado=DRAFT,PENDING_REVIEW). */
 type FiltroEstado = 'PENDIENTES' | '' | 'DRAFT' | 'PENDING_REVIEW' | 'POSTED' | 'REVERSED';
+
+/** Asientos por página del listado. */
+const POR_PAGINA = 50;
 
 const num = (v: unknown) => Number(v) || 0;
 const importe = (n: number) => formatoImporte(n, 'EUR', { sinSimbolo: true });
@@ -109,6 +114,8 @@ export default function MotorContablePage() {
   const [estado, setEstado] = useState<FiltroEstado>('PENDIENTES');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
+  const [pagina, setPagina] = useState(1);
+  const [total, setTotal] = useState(0);
   const [confirmar, setConfirmar] = useState<{ asiento: Asiento | null; cargando: boolean }>({ asiento: null, cargando: false });
   // Borrador de un gasto cuyo trimestre ya esta presentado: se corrige en la factura.
   const [recibidaTarde, setRecibidaTarde] = useState<{ mensaje: string; facturaId: string; numero: string } | null>(null);
@@ -117,31 +124,32 @@ export default function MotorContablePage() {
   const [toasts, setToasts] = useState<Array<{ id: string; type: ToastType; title: string; message?: string }>>([]);
 
   const cargar = useCallback(async () => {
-    const pedir = (e: string) => {
-      const params = new URLSearchParams();
-      if (e) params.set('estado', e);
-      if (desde) params.set('desde', desde);
-      if (hasta) params.set('hasta', hasta);
-      return apiFetch<Asiento[]>(companyPath(`/accounting/journal-entries?${params}`));
-    };
+    const params = new URLSearchParams();
+    if (estado) params.set('estado', estado === 'PENDIENTES' ? APROBABLES.join(',') : estado);
+    if (desde) params.set('desde', desde);
+    if (hasta) params.set('hasta', hasta);
+    params.set('page', String(pagina));
+    params.set('limit', String(POR_PAGINA));
     try {
       setLoading(true);
-      const listas = await Promise.all(estado === 'PENDIENTES' ? APROBABLES.map(pedir) : [pedir(estado)]);
-      const todos = listas.flatMap((l) => (Array.isArray(l) ? l : []));
-      // Los que esperan aprobacion primero; dentro de cada grupo, los mas recientes arriba.
-      todos.sort((a, b) => {
-        const pa = APROBABLES.includes(a.estado) ? 0 : 1;
-        const pb = APROBABLES.includes(b.estado) ? 0 : 1;
-        return pa - pb || String(b.fecha).localeCompare(String(a.fecha));
-      });
-      setAsientos(todos);
+      const r = await apiFetch<{ items: Asiento[]; total: number } | Asiento[]>(companyPath(`/accounting/journal-entries?${params}`));
+      // Un servidor anterior a la paginación devuelve el array entero.
+      const items = Array.isArray(r) ? r : Array.isArray(r?.items) ? r.items : [];
+      const n = Array.isArray(r) ? r.length : Number(r?.total) || 0;
+      // La página se ha quedado vacía (p. ej. tras aprobar el último de la última): a la última que tenga asientos.
+      if (!items.length && n > 0 && pagina > 1) {
+        setPagina(Math.max(1, Math.ceil(n / POR_PAGINA)));
+        return;
+      }
+      setAsientos(items);
+      setTotal(n);
       setError('');
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [estado, desde, hasta]);
+  }, [estado, desde, hasta, pagina]);
 
   useEffect(() => {
     cargar();
@@ -200,7 +208,10 @@ export default function MotorContablePage() {
     return null;
   };
 
-  const pendientes = asientos.filter((a) => APROBABLES.includes(a.estado)).length;
+  // Solo con el filtro de pendientes se sabe cuántos hay en total (el del servidor); en los demás, la página no lo sabe.
+  const pendientes = estado === 'PENDIENTES' ? total : 0;
+  const primero = total ? (pagina - 1) * POR_PAGINA + 1 : 0;
+  const ultimo = Math.min(total, (pagina - 1) * POR_PAGINA + asientos.length);
 
   const BotonAprobar = ({ a }: { a: Asiento }) =>
     puedeAprobar && APROBABLES.includes(a.estado) ? (
@@ -241,7 +252,10 @@ export default function MotorContablePage() {
           <label htmlFor="mc-estado" className="mb-1 block text-sm font-medium text-slate-700">
             Estado
           </label>
-          <select id="mc-estado" value={estado} onChange={(e) => setEstado(e.target.value as FiltroEstado)} className={campo}>
+          <select id="mc-estado" value={estado} onChange={(e) => {
+              setEstado(e.target.value as FiltroEstado);
+              setPagina(1);
+            }} className={campo}>
             <option value="PENDIENTES">Pendientes de aprobar</option>
             <option value="DRAFT">Borrador</option>
             <option value="PENDING_REVIEW">Pendiente de revisar</option>
@@ -254,13 +268,19 @@ export default function MotorContablePage() {
           <label htmlFor="mc-desde" className="mb-1 block text-sm font-medium text-slate-700">
             Desde
           </label>
-          <input id="mc-desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className={campo} />
+          <input id="mc-desde" type="date" value={desde} onChange={(e) => {
+              setDesde(e.target.value);
+              setPagina(1);
+            }} className={campo} />
         </div>
         <div>
           <label htmlFor="mc-hasta" className="mb-1 block text-sm font-medium text-slate-700">
             Hasta
           </label>
-          <input id="mc-hasta" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className={campo} />
+          <input id="mc-hasta" type="date" value={hasta} onChange={(e) => {
+              setHasta(e.target.value);
+              setPagina(1);
+            }} className={campo} />
         </div>
       </div>
 
@@ -431,6 +451,34 @@ export default function MotorContablePage() {
           </>
         )}
       </div>
+
+      {!loading && total > POR_PAGINA && (
+        <nav aria-label="Páginas de asientos" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="text-slate-600">
+            Asientos {primero}–{ultimo} de {total}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPagina((p) => Math.max(1, p - 1))}
+              disabled={pagina <= 1}
+              aria-label="Asientos anteriores"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Anteriores
+            </button>
+            <button
+              type="button"
+              onClick={() => setPagina((p) => p + 1)}
+              disabled={pagina * POR_PAGINA >= total}
+              aria-label="Asientos siguientes"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Siguientes
+            </button>
+          </div>
+        </nav>
+      )}
 
       <ConfirmationModal
         isOpen={!!confirmar.asiento}
