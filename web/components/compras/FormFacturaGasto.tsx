@@ -89,6 +89,8 @@ export interface FormInicial {
   observaciones?: string;
   /** Lector: total que pone la factura (se cruza con el calculado). */
   totalDocumento?: number;
+  /** Inversión del sujeto pasivo: tipo al que la empresa autoliquida el IVA (4, 10 o 21). null = sin ella. */
+  tipoIvaIsp?: number | null;
   /** Abono o rectificativa: el bloque «Rectificación» ya rellenado. Sin él, una factura normal. */
   rectificativa?: EstadoRectificacion;
   /** Abono de una factura de la app: sus datos (GET /:id/rectificar), si ya se han pedido. */
@@ -262,6 +264,7 @@ export default function FormFacturaGasto({
   // Un abono sin factura de la app suele ser de compras de mercaderías (devolución, descuento, rappel).
   const [tipoGasto, setTipoGasto] = useState<TipoGasto>(inicial?.tipoGasto ?? (inicial?.rectificativa ? 'COMPRA' : 'SUMINISTROS'));
   const [cuenta, setCuenta] = useState(inicial?.cuentaGasto ?? '');
+  const [tipoIvaIsp, setTipoIvaIsp] = useState<number | null>(inicial?.tipoIvaIsp ?? null);
   const [mostrarCuenta, setMostrarCuenta] = useState(!!inicial?.cuentaGasto && inicial.cuentaGasto !== TIPO_GASTO_INFO[inicial?.tipoGasto ?? 'SUMINISTROS'].cuenta);
   const [lineas, setLineas] = useState<LineaForm[]>(() =>
     inicial?.lineas?.length
@@ -351,6 +354,10 @@ export default function FormFacturaGasto({
   const empresaExtranjera = useEmpresaEspanola() === false;
   /** Sin IVA español ni retención: proveedor de fuera de España o empresa no establecida en España. */
   const extranjero = proveedorExtranjero || empresaExtranjera;
+  // Inversión del sujeto pasivo: empresa española y proveedor español o de fuera de la UE (los de la UE ya se autoliquidan).
+  // En un abono manda la factura original, que el servidor hereda.
+  const puedeIsp = !empresaExtranjera && origenDePais(paisProveedor) !== 'UE' && !pareceNifIvaUe(proveedor?.tipo === 'nuevo' ? proveedor.nifCif : '') && !rect;
+  const conIsp = puedeIsp && tipoIvaIsp !== null;
   const retenciones = TIPO_GASTO_INFO[tipoGasto].retenciones;
   // La cuenta de la factura no es la del tipo de gasto marcado (p. ej. 629 con
   // «Profesionales independientes (623)»): se avisa debajo del tipo, para que el
@@ -367,6 +374,11 @@ export default function FormFacturaGasto({
   useEffect(() => {
     if (extranjero) setLineas((ls) => (ls.some((l) => l.tipoIva !== 0 || l.tipoRetencion !== 0) ? ls.map((l) => ({ ...l, tipoIva: 0, tipoRetencion: 0 })) : ls));
   }, [extranjero]);
+
+  // Con inversión del sujeto pasivo el proveedor no cobra IVA: las líneas van al 0 % (el IVA lo calcula la app).
+  useEffect(() => {
+    if (conIsp) setLineas((ls) => (ls.some((l) => l.tipoIva !== 0) ? ls.map((l) => ({ ...l, tipoIva: 0 })) : ls));
+  }, [conIsp]);
 
   // Al cambiar el tipo de gasto, las retenciones que ese tipo no admite vuelven a 0. Al abrir no:
   // la que trae el lector se conserva (si no, se perderia sin avisar y el total no cuadraria).
@@ -677,6 +689,8 @@ export default function FormFacturaGasto({
       ...(cuentaGlobal ? { cuentaGasto: cuentaGlobal } : {}),
       lineas: lineasCuerpo,
       ...(observaciones.trim() ? { observaciones: observaciones.trim() } : {}),
+      // Siempre en una factura normal: null la quita (si no llega, el servidor conserva la que tenía).
+      ...(rect ? {} : { tipoIvaIsp: conIsp ? tipoIvaIsp : null }),
       ...(modo === 'lector' && Number.isFinite(totalDoc) ? { totalDocumento: totalDoc } : {}),
       ...(extra ?? {}),
       // Por sustitucion, las lineas son las de la factura corregida (el servidor calcula la diferencia).
@@ -804,9 +818,32 @@ export default function FormFacturaGasto({
         ) : (
           proveedorExtranjero && (
             <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-              Proveedor de fuera de España: la factura va sin IVA español y sin retención.
+              Proveedor de fuera de España: la factura va sin IVA español y sin retención. Si es un servicio, marca la inversión del sujeto pasivo.
             </p>
           )
+        )}
+        {puedeIsp && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <label className="inline-flex items-center gap-2 text-slate-700">
+              <input
+                id="fg-isp"
+                type="checkbox"
+                checked={tipoIvaIsp !== null}
+                onChange={(e) => setTipoIvaIsp(e.target.checked ? 21 : null)}
+                {...marca('tipoIvaIsp')}
+              />
+              Inversión del sujeto pasivo (el IVA lo declaras tú)
+            </label>
+            {tipoIvaIsp !== null && (
+              <select aria-label="Tipo de IVA autoliquidado" value={tipoIvaIsp} onChange={(e) => setTipoIvaIsp(Number(e.target.value))} className={campoBase}>
+                {[21, 10, 4].map((t) => (
+                  <option key={t} value={t}>
+                    {t} %
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         )}
       </section>
 
@@ -1049,7 +1086,7 @@ export default function FormFacturaGasto({
                   <select
                     id={`fg-iva-${l.clave}`}
                     value={l.tipoIva}
-                    disabled={extranjero}
+                    disabled={extranjero || conIsp}
                     onChange={(e) => cambiarLinea(l.clave, { tipoIva: Number(e.target.value) })}
                     {...marcaCon(marcaLeida(`${c}.tipoIva`, l.tipoIva, l.clave), `${c}.tipoIva`)}
                     className={campoBase}
@@ -1134,10 +1171,16 @@ export default function FormFacturaGasto({
           {totales.ivaPorTipo.map((t) => (
             <div key={t.tipo} className="flex justify-between">
               {/* La parte al 0 % es exenta (o, con un proveedor o una empresa de fuera, va sin IVA español). */}
-              <dt className="text-slate-600">{t.tipo !== 0 ? `IVA ${t.tipo} %` : extranjero ? 'Sin IVA español' : 'Exento'}</dt>
+              <dt className="text-slate-600">{t.tipo !== 0 ? `IVA ${t.tipo} %` : conIsp ? 'Inversión del sujeto pasivo' : extranjero ? 'Sin IVA español' : 'Exento'}</dt>
               <dd className="font-mono text-slate-900">{fmt(t.cuota)}</dd>
             </div>
           ))}
+          {conIsp && (
+            <div className="flex justify-between">
+              <dt className="text-slate-600">IVA que autoliquidas ({tipoIvaIsp} %, no cambia lo que pagas)</dt>
+              <dd className="font-mono text-slate-900">{fmt(Math.round(totales.base * (tipoIvaIsp ?? 0)) / 100)}</dd>
+            </div>
+          )}
           {totales.retencion !== 0 && (
             <div className="flex justify-between">
               <dt className="text-slate-600">Retención IRPF</dt>
@@ -1598,6 +1641,7 @@ const ID_CAMPO: Record<string, string> = {
   fechaVencimiento: 'fg-venc',
   fechaRegistro: 'fg-registro',
   tipoGasto: 'fg-tipo',
+  tipoIvaIsp: 'fg-isp',
   cuentaGasto: 'fg-cuenta',
   observaciones: 'fg-obs',
   totalDocumento: 'fg-totaldoc',

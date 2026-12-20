@@ -336,6 +336,8 @@ export interface LineaGastoApi {
 /** GET /expense-invoices/:id (y respuesta del alta, la edicion y la anulacion). */
 export interface GastoDetalle {
   id: string;
+  /** Inversión del sujeto pasivo: tipo autoliquidado (4, 10 o 21); null = sin ella. */
+  tipoIvaIsp?: number | null;
   serie: string;
   numero: number;
   numeroCompleto: string;

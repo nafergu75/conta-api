@@ -328,6 +328,12 @@ export default function GastoDetailPage() {
             <dt className="text-sm text-slate-600">Tipo de gasto</dt>
             <dd className="font-semibold text-slate-900">{gasto.tipoGastoTexto}</dd>
           </div>
+          {gasto.tipoIvaIsp ? (
+            <div>
+              <dt className="text-sm text-slate-600">IVA</dt>
+              <dd className="font-semibold text-slate-900">Inversión del sujeto pasivo al {gasto.tipoIvaIsp} %</dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-sm text-slate-600">Cuenta</dt>
             <dd className="font-mono font-semibold text-slate-900">{cuenta ?? '—'}</dd>
