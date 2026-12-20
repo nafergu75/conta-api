@@ -1,0 +1,60 @@
+name: CI frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+  workflow_dispatch: {}
+
+# En los PR se cancela la ejecucion anterior; en main no, para que cada commit tenga resultado.
+concurrency:
+  group: ci-frontend-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      # next build no lo detecta: Next 14 ignora los errores de tipos de *.spec.* y *.test.*
+      - name: Tipos (tsc)
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests unitarios
+        run: npm test
+
+      # El destino del proxy solo hace falta para el rewrite; en CI no hay backend.
+      - name: Build
+        run: npm run build
+        env:
+          API_PROXY_TARGET: http://127.0.0.1:9
+
+      - name: Cabeceras de seguridad (next start)
+        env:
+          API_PROXY_TARGET: http://127.0.0.1:9
+          BASE: http://localhost:3000
+        run: |
+          npx next start -p 3000 &
+          curl -sf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://localhost:3000/login
+          npm run check:headers
