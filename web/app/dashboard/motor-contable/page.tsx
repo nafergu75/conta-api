@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle, Clock, Eye, XCircle, type Icon as IconoPhosphor } from '@phosphor-icons/react';
+import { ArrowRight, CheckCircle, Clock, Eye, Plus, XCircle, type Icon as IconoPhosphor } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte } from '@/lib/moneda';
@@ -192,12 +192,13 @@ export default function MotorContablePage() {
     }
   };
 
-  const enlaceFactura = (a: Asiento) =>
-    a.invoiceId
-      ? a.invoiceType === 'GASTO' || a.origen === 'FACTURA_GASTO'
-        ? `/dashboard/compras/${a.invoiceId}`
-        : `/dashboard/facturas/${a.invoiceId}`
-      : null;
+  // Solo los asientos de facturas apuntan a una factura: en un contraasiento manual, invoiceId es el asiento anulado.
+  const enlaceFactura = (a: Asiento) => {
+    if (!a.invoiceId) return null;
+    if (a.invoiceType === 'GASTO' || a.origen === 'FACTURA_GASTO') return `/dashboard/compras/${a.invoiceId}`;
+    if (a.invoiceType === 'INGRESO' || a.origen === 'FACTURA_INGRESO') return `/dashboard/facturas/${a.invoiceId}`;
+    return null;
+  };
 
   const pendientes = asientos.filter((a) => APROBABLES.includes(a.estado)).length;
 
@@ -215,10 +216,20 @@ export default function MotorContablePage() {
   return (
     <div className="mx-auto max-w-6xl p-4 pb-24 md:p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 md:text-3xl">Motor contable</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold text-slate-900 md:text-3xl">Motor contable</h1>
+          {puedeAprobar && (
+            <Link
+              href="/dashboard/motor-contable/nuevo"
+              className="inline-flex items-center gap-1 rounded-lg bg-accent-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-700"
+            >
+              <Plus size={16} /> Nuevo asiento
+            </Link>
+          )}
+        </div>
         <p className="mt-2 text-slate-600">
-          Asientos de las facturas. Los que están en borrador (por ejemplo, los del lector de gastos) no cuentan en el IVA ni en los
-          modelos hasta que los apruebes.
+          Asientos de las facturas y asientos manuales. Los que están en borrador (por ejemplo, los del lector de gastos) no cuentan en la
+          contabilidad, el IVA ni los modelos hasta que los apruebes.
         </p>
       </div>
 

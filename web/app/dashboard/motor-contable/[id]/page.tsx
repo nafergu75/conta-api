@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle, Clock, WarningCircle, type Icon as IconoPhosphor } from '@phosphor-icons/react';
+import { ArrowLeft, CheckCircle, Clock, PencilSimple, Prohibit, WarningCircle, type Icon as IconoPhosphor } from '@phosphor-icons/react';
 import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte } from '@/lib/moneda';
 import { conflictoGasto, enlaceRecibidaTarde, fechaCorta, type Rectificar303, textoPeriodoModelo } from '@/lib/compras';
+import { ConfirmationModal } from '@/components/dashboard/ConfirmationModal';
+import { leerTrasGuardar } from '@/components/contabilidad/FormularioAsiento';
 
 interface JournalEntryLine {
   id: string;
@@ -37,7 +39,26 @@ interface DetalleAsiento {
   lineas?: JournalEntryLine[];
   data?: JournalEntry;
   permitidoAprobar?: boolean;
+  esManual?: boolean;
+  permitidoEditar?: boolean;
+  permitidoAnular?: boolean;
+  /** En un asiento manual anulado con contraasiento (invoiceType MANUAL_ANULADO): el contraasiento. */
+  anuladoPor?: { id: string; numeroAsiento: string } | null;
 }
+
+/** POST /accounting/journal-entries/:id/anular */
+interface RespuestaAnular {
+  revertido: string | null;
+  contraasiento: { id: string; numero: string } | null;
+}
+
+/** Motivos del servidor cuando la fecha cae en un periodo que no esta abierto. */
+const MOTIVOS_PERIODO = ['periodo_bloqueado', 'periodo_cerrado', 'ejercicio_cerrado'];
+const motivoDelError = (e: unknown) => {
+  const d = e instanceof ApiError ? e.detalles : undefined;
+  const m = d && typeof d === 'object' ? (d as { motivo?: unknown }).motivo : undefined;
+  return typeof m === 'string' ? m : undefined;
+};
 
 const ESTADO_CONFIG: Record<string, { color: string; label: string; icon: IconoPhosphor }> = {
   DRAFT: { color: 'bg-amber-50 text-amber-800 border-amber-200', label: 'Borrador', icon: Clock },
@@ -84,6 +105,12 @@ export default function AsientoDetailPage() {
   const [facturaRecibidaTarde, setFacturaRecibidaTarde] = useState<string | null>(null);
   // Abono que reduce el IVA de un 303 ya presentado: se aprueba si se confirma.
   const [rectificar303, setRectificar303] = useState<Rectificar303 | null>(null);
+  const [permisos, setPermisos] = useState({ editar: false, anular: false });
+  const [anuladoPor, setAnuladoPor] = useState<{ id: string; numeroAsiento: string } | null>(null);
+  const [avisos, setAvisos] = useState<string[]>([]);
+  // Enlace al contraasiento tras anular desde esta pantalla.
+  const [contraasiento, setContraasiento] = useState<{ id: string; numero: string } | null>(null);
+  const [anular, setAnular] = useState({ abierto: false, cargando: false, pedirFecha: false, fecha: '', motivo: '', error: '' });
 
   const cargar = useCallback(async () => {
     try {
@@ -93,6 +120,8 @@ export default function AsientoDetailPage() {
       const a = (r.asiento ?? r.data ?? r) as JournalEntry;
       setAsiento(a);
       setLineas(r.lineas ?? a.lineas ?? []);
+      setPermisos({ editar: r.permitidoEditar === true, anular: r.permitidoAnular === true });
+      setAnuladoPor(r.anuladoPor ?? null);
       setError('');
       setNoExiste(false);
     } catch (err) {
@@ -106,6 +135,48 @@ export default function AsientoDetailPage() {
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  // Al llegar desde el alta o la edicion: avisos del servidor y, si no se pudo contabilizar, el motivo.
+  useEffect(() => {
+    const t = leerTrasGuardar(asientoId);
+    if (!t) return;
+    if (t.mensaje) setAviso(t.mensaje);
+    setAvisos(t.avisos ?? []);
+    if (t.errorAprobar) setError(`El borrador está guardado, pero no se ha podido contabilizar. Motivo: ${t.errorAprobar}`);
+  }, [asientoId]);
+
+  const cerrarAnular = () => setAnular({ abierto: false, cargando: false, pedirFecha: false, fecha: '', motivo: '', error: '' });
+
+  const handleAnular = async () => {
+    if (anular.pedirFecha && !anular.fecha) {
+      setAnular((s) => ({ ...s, error: 'Elige la fecha del contraasiento.' }));
+      return;
+    }
+    setAnular((s) => ({ ...s, cargando: true, error: '' }));
+    try {
+      const r = await apiFetch<RespuestaAnular>(companyPath(`/accounting/journal-entries/${encodeURIComponent(asientoId)}/anular`), {
+        method: 'POST',
+        body: JSON.stringify({
+          ...(anular.pedirFecha ? { fecha: anular.fecha } : {}),
+          ...(anular.motivo.trim() ? { motivo: anular.motivo.trim() } : {}),
+        }),
+      });
+      cerrarAnular();
+      setError('');
+      setAvisos([]);
+      setContraasiento(r.contraasiento);
+      setAviso(r.contraasiento ? `Anulado con el asiento ${r.contraasiento.numero}.` : 'Asiento anulado.');
+      await cargar();
+    } catch (err) {
+      const motivo = motivoDelError(err);
+      if (err instanceof ApiError && err.status === 400 && motivo && MOTIVOS_PERIODO.includes(motivo)) {
+        // El periodo del asiento (y hoy) no está abierto: se pide una fecha para el contraasiento y se repite.
+        setAnular((s) => ({ ...s, cargando: false, pedirFecha: true, error: errorMessage(err) }));
+        return;
+      }
+      setAnular((s) => ({ ...s, cargando: false, error: errorMessage(err) }));
+    }
+  };
 
   const handleApprove = async (confirmaRectificar303 = false) => {
     if (!confirmaRectificar303 && !confirm('¿Aprobar este asiento? Quedará en firme.')) return;
@@ -155,11 +226,16 @@ export default function AsientoDetailPage() {
   const totalDebe = lineas.reduce((sum, l) => sum + num(l.debe), 0);
   const totalHaber = lineas.reduce((sum, l) => sum + num(l.haber), 0);
   const cuadrado = Math.abs(totalDebe - totalHaber) < 0.005;
-  const enlaceFactura = asiento.invoiceId
-    ? asiento.invoiceType === 'GASTO' || asiento.origen === 'FACTURA_GASTO'
+  // Solo los asientos de facturas apuntan a una factura: en un contraasiento manual, invoiceId es el asiento anulado.
+  const enlaceFactura = !asiento.invoiceId
+    ? null
+    : asiento.invoiceType === 'GASTO' || asiento.origen === 'FACTURA_GASTO'
       ? `/dashboard/compras/${asiento.invoiceId}`
-      : `/dashboard/facturas/${asiento.invoiceId}`
-    : null;
+      : asiento.invoiceType === 'INGRESO' || asiento.origen === 'FACTURA_INGRESO'
+        ? `/dashboard/facturas/${asiento.invoiceId}`
+        : null;
+  const esAnulado = asiento.invoiceType === 'MANUAL_ANULADO';
+  const esContraasiento = asiento.invoiceType === 'MANUAL_ANULACION' && !!asiento.invoiceId;
   const aprobable = asiento.estado === 'DRAFT' || asiento.estado === 'PENDING_REVIEW';
 
   return (
@@ -211,7 +287,44 @@ export default function AsientoDetailPage() {
       {aviso && (
         <div role="status" className="mb-4 p-4 bg-green-50 border border-green-200 rounded-md text-green-800">
           {aviso}
+          {contraasiento && (
+            <Link href={`/dashboard/motor-contable/${encodeURIComponent(contraasiento.id)}`} className="ml-2 font-semibold underline">
+              Ver el contraasiento
+            </Link>
+          )}
         </div>
+      )}
+      {avisos.length > 0 && (
+        <div role="status" className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-md text-sm text-amber-900">
+          <ul className="list-disc space-y-1 pl-5">
+            {avisos.map((a, i) => (
+              <li key={i}>{a}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {esAnulado && (
+        <p className="mb-4 rounded-md border border-slate-200 bg-slate-50 p-4 text-slate-800">
+          {anuladoPor ? (
+            <>
+              Anulado con el asiento{' '}
+              <Link href={`/dashboard/motor-contable/${encodeURIComponent(anuladoPor.id)}`} className="font-mono font-semibold text-blue-600 hover:underline">
+                {anuladoPor.numeroAsiento}
+              </Link>
+              .
+            </>
+          ) : (
+            'Asiento anulado.'
+          )}
+        </p>
+      )}
+      {esContraasiento && (
+        <p className="mb-4 rounded-md border border-slate-200 bg-slate-50 p-4 text-slate-800">
+          Este asiento anula otro.{' '}
+          <Link href={`/dashboard/motor-contable/${encodeURIComponent(asiento.invoiceId as string)}`} className="font-semibold text-blue-600 hover:underline">
+            Ver el asiento anulado
+          </Link>
+        </p>
       )}
 
       {/* Información general */}
@@ -330,6 +443,79 @@ export default function AsientoDetailPage() {
           )}
         </div>
       )}
+
+      {(permisos.editar || permisos.anular) && (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          {permisos.editar && (
+            <Link
+              href={`/dashboard/motor-contable/${encodeURIComponent(asientoId)}/editar`}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <PencilSimple size={16} /> Editar
+            </Link>
+          )}
+          {permisos.anular && (
+            <button
+              type="button"
+              onClick={() => setAnular((s) => ({ ...s, abierto: true }))}
+              className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-4 py-2 font-semibold text-red-700 transition hover:bg-red-50"
+            >
+              <Prohibit size={16} /> Anular
+            </button>
+          )}
+        </div>
+      )}
+
+      <ConfirmationModal
+        isOpen={anular.abierto}
+        title="Anular asiento"
+        message={
+          asiento.estado === 'POSTED'
+            ? `¿Anular el asiento ${asiento.numeroAsiento}? Se hará un contraasiento que lo deja a cero.`
+            : `¿Anular el asiento ${asiento.numeroAsiento}?`
+        }
+        details={
+          <>
+            {anular.pedirFecha && (
+              <div>
+                <label htmlFor="anular-fecha" className="mb-1 block font-medium text-slate-700">
+                  Fecha del contraasiento
+                </label>
+                <input
+                  id="anular-fecha"
+                  type="date"
+                  value={anular.fecha}
+                  onChange={(e) => setAnular((s) => ({ ...s, fecha: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+                <p className="mt-1 text-xs text-slate-600">Ese periodo no está abierto: elige una fecha de un periodo abierto.</p>
+              </div>
+            )}
+            <div>
+              <label htmlFor="anular-motivo" className="mb-1 block font-medium text-slate-700">
+                Motivo (opcional)
+              </label>
+              <input
+                id="anular-motivo"
+                value={anular.motivo}
+                onChange={(e) => setAnular((s) => ({ ...s, motivo: e.target.value }))}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            {anular.error && (
+              <p role="alert" className="text-red-700">
+                {anular.error}
+              </p>
+            )}
+          </>
+        }
+        confirmLabel="Anular"
+        cancelLabel="Cancelar"
+        isDangerous
+        isLoading={anular.cargando}
+        onConfirm={handleAnular}
+        onCancel={cerrarAnular}
+      />
 
       {asiento.estado === 'POSTED' && (
         <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-green-900">
