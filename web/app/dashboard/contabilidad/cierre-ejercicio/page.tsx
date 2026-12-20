@@ -32,6 +32,7 @@ interface VistaCierre {
   resultadoAnteriores: number;
   periodosAbiertos: number;
   bancos: { exigido: boolean; cuadra: boolean; descuadradas: number };
+  borradores?: { total: number; efectoResultado: number; enlace: string };
   asientos: Array<{ tipo: 'REGULARIZACION' | 'CIERRE' | 'APERTURA'; fecha: string; concepto: string; lineas: Linea[]; debe: number; haber: number }>;
   cierreExistente: Array<{ id: string; numero: string; tipo: string; fecha: string }>;
   siguiente: { ejercicio: number; existe: boolean; apertura: { id: string; numero: string } | null; otrosAsientos: number; cerrado: boolean };
@@ -219,6 +220,15 @@ export default function CierreEjercicioPage() {
           </div>
 
           <Mensajes errores={vista.motivosBloqueo} avisos={vista.avisos} />
+
+          {(vista.borradores?.total ?? 0) > 0 && enlaceInterno(vista.borradores?.enlace) && (
+            <Link
+              href={enlaceInterno(vista.borradores?.enlace) as string}
+              className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 hover:underline"
+            >
+              Ir al Motor contable <ArrowRight size={14} />
+            </Link>
+          )}
 
           {vista.siguiente.apertura && puedeEditar && (
             <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-4 text-sm">
