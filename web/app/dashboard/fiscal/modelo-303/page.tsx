@@ -41,6 +41,8 @@ interface Modelo303 {
   sinActividad: boolean;
   /** Autoliquidación rectificativa en preparación o presentada. */
   rectificativa: { justificanteAnterior: string } | null;
+  /** Diseño de registro de la AEAT con el que se monta el fichero (el del ejercicio del periodo). Opcional: un servidor anterior no lo manda. */
+  diseno303?: { ejercicio: number; version: string; exacto: boolean };
   /** Año que llevó la gestoría: el aviso del servidor (sus 303 no se descargan ni se presentan desde aquí). */
   avisoGestoria?: string;
   errores: string[];
@@ -167,7 +169,7 @@ function Modelo303() {
       </Link>
       <h1 className="text-3xl font-bold text-slate-900">Modelo 303 – IVA</h1>
       <p className="mt-2 text-slate-600">
-        Borrador con el diseño de registro 2026 de la AEAT. El fichero se importa en el formulario del 303 de la sede.
+        Borrador con el diseño de registro{modelo?.diseno303 ? ` ${modelo.diseno303.ejercicio} (versión ${modelo.diseno303.version})` : ''} de la AEAT. El fichero se importa en el formulario del 303 de la sede.
       </p>
     </div>
   );
@@ -381,7 +383,7 @@ function Modelo303() {
       <AvisosModelo avisos={modelo.advertencias} ejercicio={modelo.ejercicio} />
 
       {/* Casillas oficiales: las mismas que el fichero */}
-      <Casillas303 casillas={modelo.casillas303} />
+      <Casillas303 casillas={modelo.casillas303} ejercicioDiseno={modelo.diseno303?.ejercicio} />
 
       {/* Desglose de Facturas */}
       <div className="grid gap-6 md:grid-cols-2">

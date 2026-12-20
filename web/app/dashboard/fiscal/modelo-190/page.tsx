@@ -37,7 +37,7 @@ interface Modelo190 {
   cuadre111?: { total: number; coincide: boolean };
   /** Casillas del resumen del formulario (las del registro de declarante del fichero). */
   formulario?: { titulo: string; fuente: string; resumen: CasillaResumen[] };
-  /** Aviso fijo si el ejercicio aun no tiene diseño de registro publicado. */
+  /** Aviso si el ejercicio sale con el diseño de otro año (fuera de lo comprobado en la sede). */
   avisoDiseno?: string | null;
 }
 
@@ -181,7 +181,7 @@ function Modelo190Contenido() {
       await descargarConNumero('190', ejercicio, undefined, companyPath(`/nominas/190/${ejercicio}/fichero`), `190_${ejercicio}.txt`);
       setRecarga((n) => n + 1);
     } catch (err) {
-      // 409 si el diseño de registro de ese ejercicio aún no está publicado; 400 si faltan datos.
+      // 409 si el ejercicio es anterior al primer diseño que tiene la app; 400 si faltan datos.
       setAvisoDescarga(errorMessage(err));
     }
   };

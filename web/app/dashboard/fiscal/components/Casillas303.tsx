@@ -70,8 +70,8 @@ function Valor({ c }: { c: Casilla303 }) {
   return <span className={c.valor < 0 ? 'text-red-700' : undefined}>{eur.format(c.valor)}</span>;
 }
 
-/** Casillas del borrador del 303 con su número y la descripción del diseño 2026 de la AEAT. */
-export function Casillas303({ casillas }: { casillas: Casilla303[] }) {
+/** Casillas del borrador del 303 con su número y la descripción del diseño de registro de la AEAT del ejercicio. */
+export function Casillas303({ casillas, ejercicioDiseno }: { casillas: Casilla303[]; ejercicioDiseno?: number }) {
   const [todas, setTodas] = useState(false);
   const secciones = useMemo(() => agrupar(casillas), [casillas]);
   const ocultas = secciones.reduce((a, s) => a + s.filas.filter((f) => !visible(f)).length, 0);
@@ -84,7 +84,7 @@ export function Casillas303({ casillas }: { casillas: Casilla303[] }) {
             Casillas del modelo 303
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Con la numeración y los textos del diseño de registro 2026 de la AEAT. Son los importes que lleva el fichero.
+            Con la numeración y los textos del diseño de registro{ejercicioDiseno ? ` ${ejercicioDiseno}` : ''} de la AEAT. Son los importes que lleva el fichero.
           </p>
         </div>
         {ocultas > 0 && (
