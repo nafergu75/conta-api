@@ -260,7 +260,7 @@ test.describe('Supplier Detail - Main Features', () => {
     if (await createButton.isVisible()) {
       await createButton.click();
       await page.fill('input[placeholder*="Nombre"]', 'Audit Test');
-      await page.click('button:has-text("Guardar")').first();
+      await page.locator('button:has-text("Guardar")').first().click();
       await page.waitForTimeout(1000);
     }
 
