@@ -338,6 +338,8 @@ export interface GastoDetalle {
   id: string;
   /** Inversión del sujeto pasivo: tipo autoliquidado (4, 10 o 21); null = sin ella. */
   tipoIvaIsp?: number | null;
+  /** Adquisición intracomunitaria: tipo autoliquidado (4, 10 o 21); null = el 21 %. */
+  tipoIvaIntra?: number | null;
   serie: string;
   numero: number;
   numeroCompleto: string;

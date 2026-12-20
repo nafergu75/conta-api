@@ -91,6 +91,8 @@ export interface FormInicial {
   totalDocumento?: number;
   /** Inversión del sujeto pasivo: tipo al que la empresa autoliquida el IVA (4, 10 o 21). null = sin ella. */
   tipoIvaIsp?: number | null;
+  /** Adquisición intracomunitaria: tipo al que la empresa autoliquida el IVA (4, 10 o 21). null = el 21 %. */
+  tipoIvaIntra?: number | null;
   /** Abono o rectificativa: el bloque «Rectificación» ya rellenado. Sin él, una factura normal. */
   rectificativa?: EstadoRectificacion;
   /** Abono de una factura de la app: sus datos (GET /:id/rectificar), si ya se han pedido. */
@@ -265,6 +267,7 @@ export default function FormFacturaGasto({
   const [tipoGasto, setTipoGasto] = useState<TipoGasto>(inicial?.tipoGasto ?? (inicial?.rectificativa ? 'COMPRA' : 'SUMINISTROS'));
   const [cuenta, setCuenta] = useState(inicial?.cuentaGasto ?? '');
   const [tipoIvaIsp, setTipoIvaIsp] = useState<number | null>(inicial?.tipoIvaIsp ?? null);
+  const [tipoIvaIntra, setTipoIvaIntra] = useState<number | null>(inicial?.tipoIvaIntra ?? null);
   const [mostrarCuenta, setMostrarCuenta] = useState(!!inicial?.cuentaGasto && inicial.cuentaGasto !== TIPO_GASTO_INFO[inicial?.tipoGasto ?? 'SUMINISTROS'].cuenta);
   const [lineas, setLineas] = useState<LineaForm[]>(() =>
     inicial?.lineas?.length
@@ -358,6 +361,12 @@ export default function FormFacturaGasto({
   // En un abono manda la factura original, que el servidor hereda.
   const puedeIsp = !empresaExtranjera && origenDePais(paisProveedor) !== 'UE' && !pareceNifIvaUe(proveedor?.tipo === 'nuevo' ? proveedor.nifCif : '') && !rect;
   const conIsp = puedeIsp && tipoIvaIsp !== null;
+  // Adquisición intracomunitaria (proveedor de otro país de la UE): el tipo al que se autoliquida (sin él, el 21 %).
+  // Como el servidor: país de la UE en ISO-2 o ISO-3. En un abono manda la original, que el servidor hereda.
+  const esIntra = !empresaExtranjera && origenDePais(paisProveedor) === 'UE' && !rect;
+  const tipoIntraEfectivo = tipoIvaIntra ?? 21;
+  // Un servicio de un proveedor de la UE no es adquisición de bienes, aunque se autoliquide igual ([10]/[11]).
+  const rotuloIntra = tipoGasto === 'COMPRA' ? 'IVA de la adquisición intracomunitaria' : 'IVA que autoliquidas';
   const retenciones = TIPO_GASTO_INFO[tipoGasto].retenciones;
   // La cuenta de la factura no es la del tipo de gasto marcado (p. ej. 629 con
   // «Profesionales independientes (623)»): se avisa debajo del tipo, para que el
@@ -691,6 +700,8 @@ export default function FormFacturaGasto({
       ...(observaciones.trim() ? { observaciones: observaciones.trim() } : {}),
       // Siempre en una factura normal: null la quita (si no llega, el servidor conserva la que tenía).
       ...(rect ? {} : { tipoIvaIsp: conIsp ? tipoIvaIsp : null }),
+      // Igual: null = el 21 % (y lo quita si el proveedor ya no es de la UE).
+      ...(rect ? {} : { tipoIvaIntra: esIntra ? tipoIvaIntra : null }),
       ...(modo === 'lector' && Number.isFinite(totalDoc) ? { totalDocumento: totalDoc } : {}),
       ...(extra ?? {}),
       // Por sustitucion, las lineas son las de la factura corregida (el servidor calcula la diferencia).
@@ -843,6 +854,31 @@ export default function FormFacturaGasto({
                 ))}
               </select>
             )}
+          </div>
+        )}
+        {esIntra && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <label htmlFor="fg-intra" className="text-slate-700">
+              {rotuloIntra}
+            </label>
+            <select
+              id="fg-intra"
+              aria-label={rotuloIntra}
+              value={tipoIntraEfectivo}
+              onChange={(e) => {
+                const t = Number(e.target.value);
+                setTipoIvaIntra(t === 21 ? null : t);
+              }}
+              className={campoBase}
+              {...marca('tipoIvaIntra')}
+            >
+              {[21, 10, 4].map((t) => (
+                <option key={t} value={t}>
+                  {t} %
+                </option>
+              ))}
+            </select>
+            <span className="text-slate-500">Lo declaras tú; el proveedor no te cobra IVA.</span>
           </div>
         )}
       </section>
@@ -1175,6 +1211,12 @@ export default function FormFacturaGasto({
               <dd className="font-mono text-slate-900">{fmt(t.cuota)}</dd>
             </div>
           ))}
+          {esIntra && (
+            <div className="flex justify-between">
+              <dt className="text-slate-600">IVA que autoliquidas ({tipoIntraEfectivo} %, no cambia lo que pagas)</dt>
+              <dd className="font-mono text-slate-900">{fmt(Math.round(totales.base * tipoIntraEfectivo) / 100)}</dd>
+            </div>
+          )}
           {conIsp && (
             <div className="flex justify-between">
               <dt className="text-slate-600">IVA que autoliquidas ({tipoIvaIsp} %, no cambia lo que pagas)</dt>
@@ -1642,6 +1684,7 @@ const ID_CAMPO: Record<string, string> = {
   fechaRegistro: 'fg-registro',
   tipoGasto: 'fg-tipo',
   tipoIvaIsp: 'fg-isp',
+  tipoIvaIntra: 'fg-intra',
   cuentaGasto: 'fg-cuenta',
   observaciones: 'fg-obs',
   totalDocumento: 'fg-totaldoc',

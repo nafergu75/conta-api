@@ -28,6 +28,7 @@ function inicialDe(g: GastoDetalle): FormInicial {
     fechaRegistro: g.fechaRegistro,
     tipoGasto: esTipoGasto(g.tipoGasto) ? g.tipoGasto : 'SUMINISTROS',
     tipoIvaIsp: g.tipoIvaIsp ?? null,
+    tipoIvaIntra: g.tipoIvaIntra ?? null,
     cuentaGasto: unaCuenta,
     lineas: g.lineas.map((l) => ({
       descripcion: l.descripcion,

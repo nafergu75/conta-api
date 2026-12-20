@@ -334,6 +334,12 @@ export default function GastoDetailPage() {
               <dd className="font-semibold text-slate-900">Inversión del sujeto pasivo al {gasto.tipoIvaIsp} %</dd>
             </div>
           ) : null}
+          {gasto.tipoIvaIntra ? (
+            <div>
+              <dt className="text-sm text-slate-600">IVA</dt>
+              <dd className="font-semibold text-slate-900">IVA de la adquisición intracomunitaria al {gasto.tipoIvaIntra} %</dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-sm text-slate-600">Cuenta</dt>
             <dd className="font-mono font-semibold text-slate-900">{cuenta ?? '—'}</dd>
