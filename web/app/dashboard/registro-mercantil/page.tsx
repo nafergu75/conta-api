@@ -68,7 +68,17 @@ interface Libro {
   type: string;
   status: string;
   filePath: string;
+  /** SHA-256 (hex) del PDF; '' si no hay PDF. */
+  hash: string;
   updatedAt: string;
+}
+
+/** Resultado de generar un libro (POST /books/generate). */
+interface ResultadoLibro {
+  type: string;
+  status: string;
+  motivo?: string;
+  avisos?: string[];
 }
 
 interface Expediente {
@@ -107,8 +117,10 @@ const ESTADO: Record<string, { label: string; color: string }> = {
   PENDING: { label: 'Pendiente', color: 'bg-amber-100 text-amber-800' },
   GENERATED: { label: 'Generado', color: 'bg-blue-100 text-blue-800' },
   PACKAGE_READY: { label: 'En expediente', color: 'bg-indigo-100 text-indigo-800' },
+  SIN_DATOS: { label: 'No lo lleva la app', color: 'bg-slate-100 text-slate-700' },
+  ERROR: { label: 'Error al generar', color: 'bg-red-100 text-red-800' },
   // Expedientes
-  CREATED: { label: 'Preparado', color: 'bg-blue-100 text-blue-800' },
+  CREATED: { label: 'ZIP preparado', color: 'bg-blue-100 text-blue-800' },
   ACCEPTED: { label: 'Legalizado', color: 'bg-green-100 text-green-800' },
   REJECTED: { label: 'Rechazado', color: 'bg-red-100 text-red-800' },
   // Cuentas anuales
@@ -129,6 +141,20 @@ const MODELOS = [
 function Estado({ status }: { status: string }) {
   const e = ESTADO[status] ?? { label: status, color: 'bg-slate-100 text-slate-700' };
   return <span className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${e.color}`}>{e.label}</span>;
+}
+
+/** Aviso tras generar los libros: cuantos salen, cuales no lleva la app y cuales fallaron. */
+function resumenLibros(r: ResultadoLibro[]): { tipo: 'ok' | 'error'; texto: string } {
+  const nombre = (t: string) => NOMBRE_LIBRO[t] ?? t;
+  const generados = r.filter((x) => x.status === 'GENERATED');
+  const sinDatos = r.filter((x) => x.status === 'SIN_DATOS');
+  const errores = r.filter((x) => x.status === 'ERROR');
+  const partes = [`Libros generados: ${generados.length}.`];
+  if (sinDatos.length) partes.push(`No los lleva la aplicación: ${sinDatos.map((x) => nombre(x.type)).join(', ')}.`);
+  if (errores.length) partes.push(`Con error: ${errores.map((x) => `${nombre(x.type)} (${x.motivo ?? 'sin detalle'})`).join(', ')}.`);
+  const avisos = Array.from(new Set(r.flatMap((x) => x.avisos ?? [])));
+  partes.push(...avisos);
+  return { tipo: errores.length ? 'error' : 'ok', texto: partes.join(' ') };
 }
 
 function fecha(iso: string | null | undefined): string {
@@ -219,14 +245,21 @@ export default function RegistroMercantilPage() {
     cargarDetalle(fyId).catch((e) => setError(errorMessage(e)));
   }, [fyId, cargarDetalle]);
 
-  /** Ejecuta una accion, recarga y muestra el resultado. */
-  const accion = async (clave: string, fn: () => Promise<unknown>, ok: string) => {
+  /**
+   * Ejecuta una accion, recarga y muestra el resultado. `ok` es el texto fijo
+   * o una funcion que lo construye con la respuesta (p. ej. libros con error).
+   */
+  const accion = async (
+    clave: string,
+    fn: () => Promise<unknown>,
+    ok: string | ((r: unknown) => { tipo: 'ok' | 'error'; texto: string }),
+  ) => {
     setOcupado(clave);
     setAviso(null);
     try {
-      await fn();
+      const r = await fn();
       await Promise.all([cargarEjercicios(fyId || undefined), cargarDetalle(fyId)]);
-      setAviso({ tipo: 'ok', texto: ok });
+      setAviso(typeof ok === 'string' ? { tipo: 'ok', texto: ok } : ok(r));
     } catch (e) {
       setAviso({ tipo: 'error', texto: errorMessage(e) });
     } finally {
@@ -253,11 +286,11 @@ export default function RegistroMercantilPage() {
   };
 
   const generarLibros = () => {
-    const tipos = libros.length ? libros.map((l) => l.type) : ['DIARIO', 'INVENTARIOS_CUENTAS_ANUALES', 'ACTAS'];
+    const tipos = libros.length ? libros.map((l) => l.type) : ['DIARIO', 'INVENTARIOS_CUENTAS_ANUALES'];
     return accion(
       'libros',
-      () => apiFetch(`/fiscal-years/${fyId}/books/generate`, { method: 'POST', body: JSON.stringify({ tipos }) }),
-      'Libros generados en PDF/A.',
+      () => apiFetch<ResultadoLibro[]>(`/fiscal-years/${fyId}/books/generate`, { method: 'POST', body: JSON.stringify({ tipos }) }),
+      (r) => resumenLibros(Array.isArray(r) ? (r as ResultadoLibro[]) : []),
     );
   };
 
@@ -265,7 +298,7 @@ export default function RegistroMercantilPage() {
     accion(
       'expediente',
       () => apiFetch(`/fiscal-years/${fyId}/legalization-package`, { method: 'POST', body: '{}' }),
-      'Expediente de legalización preparado. Descárgalo, fírmalo y preséntalo en el Registro.',
+      'ZIP con los libros en PDF preparado. No es el fichero de envío al Registro: carga cada PDF en el programa de legalización de libros de los Registradores, que genera la solicitud, y presenta desde allí con tu certificado.',
     );
 
   const generarCuentas = () =>
@@ -407,11 +440,15 @@ export default function RegistroMercantilPage() {
                     disabled={!librosGenerados || ocupado === 'expediente'}
                     className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                   >
-                    {ocupado === 'expediente' ? 'Preparando...' : 'Preparar expediente (ZIP)'}
+                    {ocupado === 'expediente' ? 'Preparando...' : 'Preparar ZIP de libros'}
                   </button>
                 </div>
               )}
             </header>
+            <p className="px-5 pt-4 text-sm text-slate-600">
+              La aplicación genera los libros en PDF. La legalización se presenta con el programa de los Registradores:
+              carga allí los PDF, firma y envía. Después anota aquí la presentación y sube la diligencia.
+            </p>
             {!cerrado && (
               <p className="px-5 pt-4 text-sm text-slate-600">
                 Los libros se generan cuando el ejercicio está cerrado. El cierre se hace en{' '}
@@ -429,6 +466,11 @@ export default function RegistroMercantilPage() {
                   <li key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                     <FilePdf size={18} className="text-slate-400" />
                     <span className="flex-1 text-sm text-slate-800">{NOMBRE_LIBRO[l.type] ?? l.type}</span>
+                    {l.hash && (
+                      <span className="font-mono text-xs text-slate-500" title={l.hash}>
+                        SHA-256 {l.hash.slice(0, 12)}…
+                      </span>
+                    )}
                     <Estado status={l.status} />
                     {l.filePath && (
                       <button
@@ -444,7 +486,7 @@ export default function RegistroMercantilPage() {
             </ul>
             {expedientes.length > 0 && (
               <div className="border-t border-slate-200 px-5 py-4">
-                <h3 className="mb-2 text-sm font-semibold text-slate-700">Expedientes</h3>
+                <h3 className="mb-2 text-sm font-semibold text-slate-700">Seguimiento de la legalización</h3>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[640px] text-sm">
                     <thead className="text-left text-slate-500">
