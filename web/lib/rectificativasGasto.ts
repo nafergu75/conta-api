@@ -226,6 +226,8 @@ export interface LineaCuerpo {
   tipoIva: number;
   tipoRetencion: number;
   cuenta?: string;
+  /** % del IVA que se deduce. Sin él, el servidor pone 100 o, en un abono, el de la factura que rectifica. */
+  porcentajeDeducible?: number;
 }
 
 /**

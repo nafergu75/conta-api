@@ -34,6 +34,8 @@ function inicialDeOriginal(d: DatosParaRectificar, hoy: string): FormInicial {
       tipoIva: l.tipoIva,
       tipoRetencion: l.tipoRetencion,
       cuentaOriginal: l.cuenta,
+      porcentajeDeducible: l.porcentajeDeducible ?? 100,
+      deducibleDeOriginal: true,
     })),
     rectificativa: estadoDesdeDatos(d),
     datosOriginal: d,

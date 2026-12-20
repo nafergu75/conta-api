@@ -39,6 +39,7 @@ function inicialDe(g: GastoDetalle): FormInicial {
       tipoRetencion: l.tipoRetencion,
       // Con varias cuentas, cada linea conserva la suya.
       cuenta: !unaCuenta && cuentas.size > 1 ? l.accountCode : null,
+      porcentajeDeducible: l.porcentajeDeducible ?? 100,
     })),
     observaciones: g.observaciones ?? '',
     ...(rectificativa ? { rectificativa } : {}),

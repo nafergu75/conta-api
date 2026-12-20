@@ -301,6 +301,8 @@ export interface DatosParaRectificar {
     tipoRetencion: number;
     baseLine: number;
     ivaImporte: number;
+    /** % del IVA de la línea que se deduce (100 = todo). */
+    porcentajeDeducible?: number;
     cuenta: string;
     cuentaPropuesta: Record<CausaRectificacion, string | null>;
     cuentaPropuestaConPeriodo: string | null;
@@ -331,6 +333,8 @@ export interface LineaGastoApi {
   tipoRetencion: number;
   retencionImporte: number;
   accountCode: string | null;
+  /** % del IVA de la línea que se deduce (100 = todo; 50 turismo; 0 no deducible). */
+  porcentajeDeducible?: number;
 }
 
 /** GET /expense-invoices/:id (y respuesta del alta, la edicion y la anulacion). */

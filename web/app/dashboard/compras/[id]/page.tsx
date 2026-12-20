@@ -115,6 +115,8 @@ export default function GastoDetailPage() {
     gasto.cuentaGasto ?? (gasto.lineas.some((l) => l.accountCode) ? 'Varias (ver líneas)' : esTipoGasto(gasto.tipoGasto) ? TIPO_GASTO_INFO[gasto.tipoGasto].cuenta : null);
   // Con varias cuentas, la de cada linea (la que no tiene propia va a la del tipo de gasto).
   const variasCuentas = !gasto.cuentaGasto && gasto.lineas.some((l) => l.accountCode);
+  /** Línea con parte del IVA no deducible (FIS-04). */
+  const deducibleParcial = (l: { porcentajeDeducible?: number }) => l.porcentajeDeducible !== undefined && l.porcentajeDeducible !== 100;
   const cuentaDeLinea = (l: { accountCode: string | null }) => l.accountCode ?? (esTipoGasto(gasto.tipoGasto) ? TIPO_GASTO_INFO[gasto.tipoGasto].cuenta : '');
 
   return (
@@ -383,6 +385,7 @@ export default function GastoDetailPage() {
                 <td className="px-6 py-3 text-right font-mono text-slate-700">{fmt(l.baseLine)}</td>
                 <td className="px-6 py-3 text-right font-mono text-slate-700">
                   {l.tipoIva} % ({fmt(l.ivaImporte)})
+                  {deducibleParcial(l) && <span className="block font-sans text-xs text-slate-500">IVA deducible {l.porcentajeDeducible} %</span>}
                 </td>
                 <td className="px-6 py-3 text-right font-mono text-slate-700">{l.tipoRetencion > 0 ? `${l.tipoRetencion} % (${fmt(l.retencionImporte)})` : '—'}</td>
               </tr>
@@ -401,6 +404,7 @@ export default function GastoDetailPage() {
               </p>
               <p className="text-slate-600">
                 IVA {l.tipoIva} %: {fmt(l.ivaImporte)}
+                {deducibleParcial(l) && ` · IVA deducible ${l.porcentajeDeducible} %`}
                 {l.tipoRetencion > 0 && ` · IRPF ${l.tipoRetencion} %: ${fmt(l.retencionImporte)}`}
               </p>
             </li>

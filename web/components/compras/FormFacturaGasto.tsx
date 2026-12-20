@@ -73,6 +73,10 @@ export interface LineaInicial {
   cuenta?: string | null;
   /** Abono: cuenta de la línea de la factura original (de ahí sale la que se propone por causa). */
   cuentaOriginal?: string | null;
+  /** % del IVA que se deduce (sin él, 100). */
+  porcentajeDeducible?: number;
+  /** El % viene de la factura que se rectifica: se envía aunque sea 100 (herencia explícita). */
+  deducibleDeOriginal?: boolean;
 }
 
 export interface FormInicial {
@@ -176,7 +180,18 @@ interface LineaForm {
   cuenta?: string;
   /** Abono: cuenta de la línea original (la propuesta por causa sale de ella). */
   cuentaOriginal?: string;
+  /** % del IVA que se deduce (100 por defecto; 50 turismo; 0 no deducible). */
+  porcentajeDeducible: number;
+  /** El % viene de la factura que se rectifica: se envía aunque sea 100. */
+  deducibleDeOriginal?: boolean;
 }
+
+/** Porcentajes de IVA deducible que ofrece la pantalla (el servidor admite cualquier entero de 0 a 100). */
+const OPCIONES_DEDUCIBLE: Array<[number, string]> = [
+  [100, '100 %'],
+  [50, '50 % (turismo, art. 95.Tres LIVA)'],
+  [0, '0 % (no deducible)'],
+];
 
 interface ProveedorBuscado {
   id: string;
@@ -213,7 +228,7 @@ const PIE = {
 };
 
 let siguienteClave = 1;
-const lineaVacia = (tipoIva = 21): LineaForm => ({ clave: siguienteClave++, descripcion: '', cantidad: '1', precio: '', descuento: 0, tipoIva, tipoRetencion: 0 });
+const lineaVacia = (tipoIva = 21): LineaForm => ({ clave: siguienteClave++, descripcion: '', cantidad: '1', precio: '', descuento: 0, tipoIva, tipoRetencion: 0, porcentajeDeducible: 100 });
 
 /** Las líneas de la factura que se rectifica, en positivo y con su cuenta (para proponer la de la causa). */
 const copiaDeOriginal = (d: DatosParaRectificar): LineaForm[] =>
@@ -226,6 +241,8 @@ const copiaDeOriginal = (d: DatosParaRectificar): LineaForm[] =>
     tipoIva: l.tipoIva,
     tipoRetencion: l.tipoRetencion,
     cuentaOriginal: l.cuenta,
+    porcentajeDeducible: l.porcentajeDeducible ?? 100,
+    deducibleDeOriginal: true,
   }));
 
 const esEspana = (pais: string) => {
@@ -281,6 +298,8 @@ export default function FormFacturaGasto({
           tipoRetencion: l.tipoRetencion,
           cuenta: l.cuenta ?? undefined,
           cuentaOriginal: l.cuentaOriginal ?? undefined,
+          porcentajeDeducible: l.porcentajeDeducible ?? 100,
+          ...(l.deducibleDeOriginal ? { deducibleDeOriginal: true } : {}),
         }))
       : [lineaVacia()],
   );
@@ -522,6 +541,9 @@ export default function FormFacturaGasto({
     }
   };
 
+  // IVA deducible de la línea: empresa en España y línea con IVA o compra que se autoliquida
+  // (o un % distinto del 100 ya puesto, para poder verlo y cambiarlo).
+  const muestraDeducible = (l: LineaForm) => !empresaExtranjera && (l.tipoIva > 0 || esIntra || conIsp || l.porcentajeDeducible !== 100);
   const cambiarLinea = (clave: number, cambios: Partial<LineaForm>) => setLineas((ls) => ls.map((l) => (l.clave === clave ? { ...l, ...cambios } : l)));
 
   const cambiarFecha = (v: string) => {
@@ -589,7 +611,7 @@ export default function FormFacturaGasto({
     const numeroOriginal = d.original.numero ?? d.original.numeroCompleto;
     const grupos = new Map<string, (typeof d.lineas)[number]>();
     for (const l of d.lineas) {
-      const k = `${l.tipoIva}|${l.tipoRetencion}|${l.cuenta}`;
+      const k = `${l.tipoIva}|${l.tipoRetencion}|${l.cuenta}|${l.porcentajeDeducible ?? 100}`;
       if (!grupos.has(k)) grupos.set(k, l);
     }
     const varios = grupos.size > 1;
@@ -602,6 +624,8 @@ export default function FormFacturaGasto({
       tipoIva: l.tipoIva,
       tipoRetencion: l.tipoRetencion,
       cuentaOriginal: l.cuenta,
+      porcentajeDeducible: l.porcentajeDeducible ?? 100,
+      deducibleDeOriginal: true,
     }));
     lineasDeLaCausa.current = nuevas.map((l) => l.clave);
     setLineas(nuevas);
@@ -673,6 +697,8 @@ export default function FormFacturaGasto({
         tipoRetencion: valores[i].tipoRetencion,
         // La cuenta propia de la linea manda sobre la de la factura.
         ...(cuentaLinea ? { cuenta: cuentaLinea } : {}),
+        // IVA deducible: solo si no es el 100 % o si viene de la original (sin él, el servidor hereda o pone 100).
+        ...(l.porcentajeDeducible !== 100 || l.deducibleDeOriginal ? { porcentajeDeducible: l.porcentajeDeducible } : {}),
       };
     });
     const cuerpo: Record<string, unknown> = {
@@ -1186,6 +1212,30 @@ export default function FormFacturaGasto({
                     invalido={inv(`${c}.cuenta`)}
                   />
                 </div>
+                {muestraDeducible(l) && (
+                  <div className="col-span-full">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label htmlFor={`fg-deducible-${l.clave}`} className="text-sm text-slate-700">
+                        IVA deducible
+                      </label>
+                      <select
+                        id={`fg-deducible-${l.clave}`}
+                        value={l.porcentajeDeducible}
+                        onChange={(e) => cambiarLinea(l.clave, { porcentajeDeducible: Number(e.target.value) })}
+                        {...marca(`${c}.porcentajeDeducible`)}
+                        className={`${campoBase} w-auto`}
+                      >
+                        {OPCIONES_DEDUCIBLE.map(([v, t]) => (
+                          <option key={v} value={v}>
+                            {t}
+                          </option>
+                        ))}
+                        {!OPCIONES_DEDUCIBLE.some(([v]) => v === l.porcentajeDeducible) && <option value={l.porcentajeDeducible}>{l.porcentajeDeducible} %</option>}
+                      </select>
+                    </div>
+                    <p className={ayuda}>La parte no deducible se suma al gasto y no entra en el 303.</p>
+                  </div>
+                )}
               </div>
             );
           })}
