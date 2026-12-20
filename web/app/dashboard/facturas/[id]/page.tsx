@@ -251,7 +251,7 @@ export default function FacturaDetallePage() {
   const [avisosGuardado, setAvisosGuardado] = useState<Array<{ codigo: string; mensaje: string }>>([]);
   // Servidor anterior a las rectificativas nuevas: «Hacer rectificativa» abre el modal de siempre.
   const [rectificandoAnterior, setRectificandoAnterior] = useState(false);
-  // VERI*FACTU: desde el 1-1-2027, sin VERI*FACTU activo no se emite (el borrador si se guarda).
+  // VERI*FACTU: desde la fecha legal (hoy 6-10-2028), sin VERI*FACTU activo no se emite (el borrador si se guarda).
   const redSeguridad = useRedSeguridad();
   // Emitida pero sin asiento (p. ej. sin plan contable): lo dice la respuesta de emitir.
   const [sinAsiento, setSinAsiento] = useState('');

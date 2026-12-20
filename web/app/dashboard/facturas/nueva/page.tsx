@@ -1372,7 +1372,7 @@ function FormularioFactura() {
 
   const serieElegida = series.find((s) => s.codigo === serie);
 
-  // VERI*FACTU: desde el 1-1-2027, sin VERI*FACTU activo no se pasa a factura
+  // VERI*FACTU: desde la fecha legal (hoy 6-10-2028), sin VERI*FACTU activo no se pasa a factura
   // (el borrador y la proforma, si). El servidor lo vuelve a comprobar.
   const redSeguridad = useRedSeguridad();
   const emisionBloqueada = !esProforma && !!redSeguridad?.bloquea;

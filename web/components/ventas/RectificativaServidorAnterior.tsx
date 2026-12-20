@@ -69,7 +69,7 @@ export function ModalRectificativaAnterior({
   const [tipo, setTipo] = useState(simplificada ? 'R5' : 'R1');
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
-  // Sin VERI*FACTU activo (desde el 1-1-2027) la rectificativa se guarda como borrador.
+  // Sin VERI*FACTU activo (desde la fecha legal, hoy 6-10-2028) la rectificativa se guarda como borrador.
   const bloqueada = !!redSeguridad?.bloquea;
   const tipos: ReadonlyArray<readonly [string, string]> = simplificada ? [...TIPOS_RECTIFICATIVA, TIPO_R5] : TIPOS_RECTIFICATIVA;
   const importe = formatoImporte(-(factura.totalFacturaDoc ?? factura.totalFactura), factura.moneda ?? 'EUR');

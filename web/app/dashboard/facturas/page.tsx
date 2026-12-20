@@ -79,7 +79,7 @@ export default function FacturasPage() {
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const monedaCuenta = useContextoFiscal().contexto?.monedaCuenta ?? 'EUR';
-  // VERI*FACTU: aviso desde el 1-12-2026 y, desde el 1-1-2027, si ya no se puede emitir.
+  // VERI*FACTU: aviso el mes previo y, desde la fecha legal (hoy 6-10-2028), si ya no se puede emitir.
   const redSeguridad = useRedSeguridad();
 
   const loadData = useCallback(async () => {

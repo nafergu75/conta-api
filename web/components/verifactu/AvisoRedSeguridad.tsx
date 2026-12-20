@@ -17,8 +17,8 @@ const QUE_HACER: Record<DondeAviso, string> = {
 
 /**
  * Aviso de la red de seguridad de VERI*FACTU en Ventas, en el formulario de
- * factura y en el detalle de un borrador: el aviso previo (desde el 1-12-2026)
- * o, desde el 1-1-2027, que ya no se puede emitir. Con el bloqueo, además de lo
+ * factura y en el detalle de un borrador: el aviso previo (el mes previo a la fecha legal)
+ * o, desde la fecha legal (hoy 6-10-2028), que ya no se puede emitir. Con el bloqueo, además de lo
  * que se puede hacer en esa pantalla, la salida para quien tiene que entregar
  * una factura ya: hacerla con otro programa y registrarla con el lector (la red
  * no bloquea las facturas que expidió otro programa). Debajo, si el certificado

@@ -6,7 +6,7 @@ import { ApiError, apiFetch, companyPath } from './api';
 /**
  * Red de seguridad de VERI*FACTU (lo que devuelve GET /verifactu/red-seguridad).
  *
- * Desde el 1-1-2027 (hora de España) una empresa española sin VERI*FACTU
+ * Desde la fecha legal que manda el servidor (hora de España; hoy 6-10-2028) una empresa española sin VERI*FACTU
  * activo no puede emitir facturas desde la app. Los borradores y las proformas
  * se siguen guardando. La regla vive en el backend
  * (services/verifactu/redSeguridad.ts): aquí solo se avisa y se deshabilita el
@@ -27,7 +27,7 @@ export interface EstadoRedSeguridad {
   bloquea: boolean;
   /** Por qué no se puede emitir (para el botón «Pasar a factura»). */
   motivo: string | null;
-  /** Aviso previo para Ventas (desde el 1-12-2026), o null. */
+  /** Aviso previo para Ventas (el mes previo a la fecha legal), o null. */
   aviso: string | null;
   /** Empresa de pruebas de VERI*FACTU: sus facturas no son reales. Un servidor anterior no lo manda. */
   empresaPruebas?: boolean;

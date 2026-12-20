@@ -641,7 +641,7 @@ export default function AdministracionPage() {
           </p>
         )}
 
-        {/* VERI*FACTU: bloqueo de emision desde el 1-1-2027 (afecta a toda la plataforma). Va
+        {/* VERI*FACTU: bloqueo de emision desde la fecha legal (hoy 6-10-2028) (afecta a toda la plataforma). Va
             despues de las listas: se usa como mucho una vez y no debe separar el boton
             «Nueva empresa» de sus pestañas. */}
         <RedSeguridadVerifactu />
