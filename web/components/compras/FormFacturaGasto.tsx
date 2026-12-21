@@ -29,6 +29,7 @@ import {
   type TipoGasto,
 } from '@/lib/compras';
 import { bloqueParaEnviar, type EstadoRectificacion, faltaEnBloque, type LineaCuerpo, signoDe } from '@/lib/rectificativasGasto';
+import { enviaPorcentajeDeducible } from '@/lib/ivaDeducibleGasto';
 import BloqueRectificacion, { LineasOriginal } from './BloqueRectificacion';
 import { CONCEPTOS } from './disenoConceptos';
 
@@ -844,8 +845,9 @@ export default function FormFacturaGasto({
         tipoRetencion: valores[i].tipoRetencion,
         // La cuenta propia de la linea manda sobre la de la factura.
         ...(cuentaLinea ? { cuenta: cuentaLinea } : {}),
-        // IVA deducible: solo si no es el 100 % o si viene de la original (sin él, el servidor hereda o pone 100).
-        ...(l.porcentajeDeducible !== 100 || l.deducibleDeOriginal ? { porcentajeDeducible: l.porcentajeDeducible } : {}),
+        // IVA deducible: si no es el 100 %, si viene de la original, en un abono o rectificativa y al editar
+        // (sin él, el servidor hereda el de la original o pone 100).
+        ...(enviaPorcentajeDeducible(l, { rectificativa: !!rect, editando: modo === 'editar' }) ? { porcentajeDeducible: l.porcentajeDeducible } : {}),
       };
     });
     const cuerpo: Record<string, unknown> = {
