@@ -45,6 +45,8 @@ export function DatosBancos({
   puntos?: PuntoComprobacion[];
 }) {
   const [cuentas, setCuentas] = useState<CuentaBancaria[]>([]);
+  // Enlazar el banco con una cuenta de Tesoreria o darla de alta: solo el administrador (admin:empresa).
+  const [puedeCuentas] = useState(() => tieneAlgunPermiso(getUser(), ['admin:empresa']));
   const [filas, setFilas] = useState<Record<string, FilaBanco>>({});
   const [error, setError] = useState('');
   const [guardado, setGuardado] = useState(false);
@@ -83,8 +85,8 @@ export function DatosBancos({
       }
       salida[b.subcuenta] = {
         saldoExtracto: saldo,
-        ...(f.cuentaId ? { bankAccountId: f.cuentaId } : {}),
-        ...(!b.cuenta && !f.cuentaId && f.iban.trim() ? { nueva: { iban: f.iban.trim(), bancoNombre: f.bancoNombre.trim() || null } } : {}),
+        ...(puedeCuentas && f.cuentaId ? { bankAccountId: f.cuentaId } : {}),
+        ...(puedeCuentas && !b.cuenta && !f.cuentaId && f.iban.trim() ? { nueva: { iban: f.iban.trim(), bancoNombre: f.bancoNombre.trim() || null } } : {}),
         ...(f.aceptar ? { aceptarDiferencia: true } : {}),
       };
     }
@@ -138,7 +140,7 @@ export function DatosBancos({
                 ) : suyas.length > 0 ? (
                   <label className="block text-xs font-medium text-slate-600">
                     Cuenta de Tesorería
-                    <select className={campo} value={f.cuentaId} disabled={!puedeEditar || ocupado} onChange={(e) => cambiar(b.subcuenta, { cuentaId: e.target.value })}>
+                    <select className={campo} value={f.cuentaId} disabled={!puedeEditar || !puedeCuentas || ocupado} onChange={(e) => cambiar(b.subcuenta, { cuentaId: e.target.value })}>
                       <option value="">Elige la cuenta…</option>
                       {suyas.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -151,15 +153,18 @@ export function DatosBancos({
                   <div className="grid gap-2 sm:grid-cols-2">
                     <label className="block text-xs font-medium text-slate-600">
                       IBAN (para darla de alta)
-                      <input className={campo} value={f.iban} disabled={!puedeEditar || ocupado} placeholder="ES91 2100…" onChange={(e) => cambiar(b.subcuenta, { iban: e.target.value })} />
+                      <input className={campo} value={f.iban} disabled={!puedeEditar || !puedeCuentas || ocupado} placeholder="ES91 2100…" onChange={(e) => cambiar(b.subcuenta, { iban: e.target.value })} />
                     </label>
                     <label className="block text-xs font-medium text-slate-600">
                       Banco
-                      <input className={campo} value={f.bancoNombre} disabled={!puedeEditar || ocupado} onChange={(e) => cambiar(b.subcuenta, { bancoNombre: e.target.value })} />
+                      <input className={campo} value={f.bancoNombre} disabled={!puedeEditar || !puedeCuentas || ocupado} onChange={(e) => cambiar(b.subcuenta, { bancoNombre: e.target.value })} />
                     </label>
                   </div>
                 )}
               </div>
+              {!b.cuenta && !puedeCuentas && puedeEditar && (
+                <p className="mt-2 text-xs text-slate-500">La cuenta de Tesorería la enlaza o la da de alta el administrador de la empresa. Tú puedes escribir el saldo.</p>
+              )}
               {diferencia !== null && Math.round(diferencia * 100) !== 0 && (
                 <label className="mt-2 flex items-start gap-2 text-sm text-amber-800">
                   <input

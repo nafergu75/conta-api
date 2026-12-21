@@ -57,7 +57,10 @@ export default function DatosEmpresaPage() {
 function DatosEmpresa() {
   const router = useRouter();
   const primera = useSearchParams().get('primera') === '1';
-  const puedeEditar = tieneAlgunPermiso(getUser(), ['contabilidad:write']);
+  // Los datos de la empresa los cambia solo el administrador (el servidor pide admin:empresa).
+  const puedeEditar = tieneAlgunPermiso(getUser(), ['admin:empresa']);
+  // El logo sigue igual: contabilidad o ventas (PUT /legal-config/logo).
+  const puedeLogo = tieneAlgunPermiso(getUser(), ['contabilidad:write', 'ventas:write']);
   const [datos, setDatos] = useState<Datos>(VACIO);
   const [pendientes, setPendientes] = useState<string[]>([]);
   // false: ya hay facturas o asientos y la moneda de la contabilidad no se puede cambiar.
@@ -196,7 +199,7 @@ function DatosEmpresa() {
       )}
       {!puedeEditar && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-          Solo puede cambiar estos datos un usuario con permiso de contabilidad.
+          Solo puede cambiar estos datos el administrador de la empresa.
         </p>
       )}
 
@@ -267,7 +270,7 @@ function DatosEmpresa() {
 
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="font-semibold text-slate-900">Logo</h2>
-        <LogoEmpresa puedeEditar={puedeEditar} />
+        <LogoEmpresa puedeEditar={puedeLogo} />
       </section>
 
       {mensaje && (

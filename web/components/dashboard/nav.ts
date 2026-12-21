@@ -66,14 +66,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Facturas de ingreso',
         slug: 'facturas',
         description:
-          'Emisión de facturas, rectificativas, envío por email y recurrencias.',
+          'Emisión de facturas y rectificativas.',
         implemented: true,
         endpoints: [
           'GET /companies/:id/income-invoices',
           'POST /companies/:id/income-invoices',
           'POST /companies/:id/income-invoices/:id/credit-note',
-          'POST /companies/:id/income-invoices/:id/send-email',
-          'POST /companies/:id/income-invoices/:id/make-recurring',
         ],
         requiredRoles: ['ventas:read', 'contabilidad:read'],
       },

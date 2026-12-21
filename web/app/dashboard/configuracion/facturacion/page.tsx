@@ -354,7 +354,7 @@ export default function FacturacionPage() {
   const variasMonedas = new Set(cuentas.map((c) => c.moneda)).size > 1;
   // Solo la transferencia lleva cuenta en la factura (igual que el PDF del servidor).
   const conCuenta = form?.formaPago === 'TRANSFERENCIA';
-  const altaCuentas = tieneAlgunPermiso(user, ['tesoreria:write']);
+  const altaCuentas = tieneAlgunPermiso(user, ['admin:empresa']);
 
   return (
     <>

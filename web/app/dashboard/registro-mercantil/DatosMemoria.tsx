@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle, WarningCircle } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { guardarDatosEmpresa } from '@/lib/verifactu';
 import { LogoEmpresa } from './LogoEmpresa';
 
@@ -113,6 +114,8 @@ export function DatosMemoria({ fyId, ejercicio, puedeEditar }: { fyId: string; e
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
+  // Los datos de la sociedad (PUT /legal-config) los cambia solo el administrador; las notas, quien edita la memoria.
+  const [puedeDatosEmpresa] = useState(() => tieneAlgunPermiso(getUser(), ['admin:empresa']));
 
   const cargar = useCallback(async () => {
     const [cfg, mem] = await Promise.all([
@@ -137,7 +140,7 @@ export function DatosMemoria({ fyId, ejercicio, puedeEditar }: { fyId: string; e
     setGuardando(true);
     setMensaje(null);
     try {
-      await guardarDatosEmpresa(sociedad);
+      if (puedeDatosEmpresa) await guardarDatosEmpresa(sociedad);
       const r = await apiFetch<{ pendientes: string[] }>(`/fiscal-years/${fyId}/memoria`, { method: 'PUT', body: JSON.stringify(notas) });
       setPendientes(r.pendientes);
       setMensaje({ ok: true, texto: 'Datos guardados. Se usarán la próxima vez que generes las cuentas anuales.' });
@@ -151,6 +154,7 @@ export function DatosMemoria({ fyId, ejercicio, puedeEditar }: { fyId: string; e
   const s = (k: keyof Sociedad) => (v: string) => setSociedad((x) => ({ ...x, [k]: v }));
   const nn = (k: keyof Notas) => (v: string) => setNotas((x) => ({ ...x, [k]: v }));
   const off = !puedeEditar || guardando;
+  const offSociedad = off || !puedeDatosEmpresa;
 
   if (cargando) return <p className="px-5 py-4 text-sm text-slate-500">Cargando datos de la memoria...</p>;
 
@@ -177,14 +181,16 @@ export function DatosMemoria({ fyId, ejercicio, puedeEditar }: { fyId: string; e
 
       <fieldset className="space-y-4">
         <legend className="text-sm font-semibold text-slate-900">Datos de la sociedad</legend>
-        <p className="text-xs text-slate-500">Se guardan una sola vez y sirven para todos los ejercicios.</p>
+        <p className="text-xs text-slate-500">
+          Se guardan una sola vez y sirven para todos los ejercicios.{!puedeDatosEmpresa && ' Los cambia el administrador de la empresa.'}
+        </p>
         <LogoEmpresa puedeEditar={puedeEditar} />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-6">
-          <Campo id="m-denominacion" label="Denominación social" valor={sociedad.denominacion} onChange={s('denominacion')} disabled={off} ancho="md:col-span-4" />
-          <Campo id="m-nif" label="NIF" valor={sociedad.nif} onChange={s('nif')} disabled={off} ancho="md:col-span-2" />
+          <Campo id="m-denominacion" label="Denominación social" valor={sociedad.denominacion} onChange={s('denominacion')} disabled={offSociedad} ancho="md:col-span-4" />
+          <Campo id="m-nif" label="NIF" valor={sociedad.nif} onChange={s('nif')} disabled={offSociedad} ancho="md:col-span-2" />
           <div className="md:col-span-2">
             <label htmlFor="m-tipo" className="block text-sm font-medium text-slate-700">Forma jurídica</label>
-            <select id="m-tipo" value={sociedad.tipoSociedad} onChange={(e) => s('tipoSociedad')(e.target.value)} className={campo} disabled={off}>
+            <select id="m-tipo" value={sociedad.tipoSociedad} onChange={(e) => s('tipoSociedad')(e.target.value)} className={campo} disabled={offSociedad}>
               <option value="SL">Sociedad limitada</option>
               <option value="SLU">Sociedad limitada unipersonal</option>
               <option value="SA">Sociedad anónima</option>
@@ -193,32 +199,32 @@ export function DatosMemoria({ fyId, ejercicio, puedeEditar }: { fyId: string; e
               <option value="OTRA">Otra</option>
             </select>
           </div>
-          <Campo id="m-constitucion" label="Fecha de constitución" tipo="date" valor={sociedad.fechaConstitucion} onChange={s('fechaConstitucion')} disabled={off} ancho="md:col-span-2" />
-          <Campo id="m-cnae" label="CNAE-2025" valor={sociedad.cnae} onChange={s('cnae')} disabled={off} ancho="md:col-span-2" ayuda="Desde mayo de 2026 el Registro solo acepta CNAE-2025." />
-          <Campo id="m-domicilio" label="Domicilio social" valor={sociedad.domicilioSocial} onChange={s('domicilioSocial')} disabled={off} ancho="md:col-span-6" />
-          <Campo id="m-cp" label="Código postal" valor={sociedad.codigoPostal} onChange={s('codigoPostal')} disabled={off} ancho="md:col-span-2" />
-          <Campo id="m-municipio" label="Municipio" valor={sociedad.municipio} onChange={s('municipio')} disabled={off} ancho="md:col-span-2" />
-          <Campo id="m-provincia" label="Provincia" valor={sociedad.provincia} onChange={s('provincia')} disabled={off} ancho="md:col-span-2" />
+          <Campo id="m-constitucion" label="Fecha de constitución" tipo="date" valor={sociedad.fechaConstitucion} onChange={s('fechaConstitucion')} disabled={offSociedad} ancho="md:col-span-2" />
+          <Campo id="m-cnae" label="CNAE-2025" valor={sociedad.cnae} onChange={s('cnae')} disabled={offSociedad} ancho="md:col-span-2" ayuda="Desde mayo de 2026 el Registro solo acepta CNAE-2025." />
+          <Campo id="m-domicilio" label="Domicilio social" valor={sociedad.domicilioSocial} onChange={s('domicilioSocial')} disabled={offSociedad} ancho="md:col-span-6" />
+          <Campo id="m-cp" label="Código postal" valor={sociedad.codigoPostal} onChange={s('codigoPostal')} disabled={offSociedad} ancho="md:col-span-2" />
+          <Campo id="m-municipio" label="Municipio" valor={sociedad.municipio} onChange={s('municipio')} disabled={offSociedad} ancho="md:col-span-2" />
+          <Campo id="m-provincia" label="Provincia" valor={sociedad.provincia} onChange={s('provincia')} disabled={offSociedad} ancho="md:col-span-2" />
           <Campo
             id="m-actividad"
             label="Actividad principal"
             valor={sociedad.actividad}
             onChange={s('actividad')}
             area
-            disabled={off}
+            disabled={offSociedad}
             ancho="md:col-span-6"
             ayuda="Tal como quieres que aparezca en la nota 1, por ejemplo: «la fabricación y venta de muebles de madera»."
           />
           <p className="text-xs text-slate-500 md:col-span-6">
             La clave de actividad y el epígrafe del IAE del modelo 390 están en Más &gt; Datos de la empresa, apartado Identificación.
           </p>
-          <Campo id="m-rm" label="Registro Mercantil de" valor={sociedad.registroMercantilProvincia} onChange={s('registroMercantilProvincia')} disabled={off} ancho="md:col-span-2" />
+          <Campo id="m-rm" label="Registro Mercantil de" valor={sociedad.registroMercantilProvincia} onChange={s('registroMercantilProvincia')} disabled={offSociedad} ancho="md:col-span-2" />
           <Campo
             id="m-registrales"
             label="Datos registrales"
             valor={sociedad.datosRegistrales}
             onChange={s('datosRegistrales')}
-            disabled={off}
+            disabled={offSociedad}
             ancho="md:col-span-4"
             ayuda="Tomo, folio, hoja e inscripción."
           />
