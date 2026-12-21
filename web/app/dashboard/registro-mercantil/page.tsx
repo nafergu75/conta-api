@@ -136,6 +136,7 @@ const ESTADO: Record<string, { label: string; color: string }> = {
   PACKAGE_READY: { label: 'En expediente', color: 'bg-indigo-100 text-indigo-800' },
   SIN_DATOS: { label: 'No lo lleva la app', color: 'bg-slate-100 text-slate-700' },
   ERROR: { label: 'Error al generar', color: 'bg-red-100 text-red-800' },
+  OBSOLETO: { label: 'Obsoleto: regenéralo', color: 'bg-amber-100 text-amber-800' },
   // Expedientes
   CREATED: { label: 'ZIP preparado', color: 'bg-blue-100 text-blue-800' },
   ACCEPTED: { label: 'Legalizado', color: 'bg-green-100 text-green-800' },
@@ -361,6 +362,8 @@ export default function RegistroMercantilPage() {
 
   const cerrado = ejercicio?.estado === 'CLOSED';
   const librosGenerados = libros.filter((l) => l.filePath).length;
+  // Los OBSOLETO (de antes de deshacer el cierre) no entran en el ZIP hasta regenerarlos.
+  const librosEmpaquetables = libros.filter((l) => l.filePath && (l.status === 'GENERATED' || l.status === 'PACKAGE_READY')).length;
   const legalizado = expedientes.some((x) => x.status === 'ACCEPTED');
   const depositado = cuentas.some((c) => c.status === 'APROBADO');
   // Años que se pueden crear: del siguiente a dos atrás (en hora de España).
@@ -486,7 +489,7 @@ export default function RegistroMercantilPage() {
                   </button>
                   <button
                     onClick={crearExpediente}
-                    disabled={!librosGenerados || ocupado === 'expediente'}
+                    disabled={!librosEmpaquetables || ocupado === 'expediente'}
                     className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                   >
                     {ocupado === 'expediente' ? 'Preparando...' : 'Preparar ZIP de libros'}
