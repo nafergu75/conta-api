@@ -68,7 +68,7 @@ export default function ConfiguracionPortada() {
 
   const verContabilidad = tieneAlgunPermiso(user, ['contabilidad:read']);
   const verTesoreria = tieneAlgunPermiso(user, ['tesoreria:read']);
-  const altaCuentas = tieneAlgunPermiso(user, ['tesoreria:write']);
+  const altaCuentas = tieneAlgunPermiso(user, ['admin:empresa']);
   const verSeries = puedeVer(user, 'series');
   const verEjercicios = puedeVer(user, 'ejercicios');
   const verImpuestos = puedeVer(user, 'impuestos');

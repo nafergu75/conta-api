@@ -474,6 +474,8 @@ export function CamposMedioPago({ valor, onCambiar, importe }: { valor: MedioPag
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conCargo, importe]);
   const sinCuentas = cuentas !== null && cuentas.length === 0;
+  // Dar de alta la cuenta bancaria es del administrador de la empresa (el servidor pide admin:empresa).
+  const [puedeAltaCuenta] = useState(() => tieneAlgunPermiso(getUser(), ['admin:empresa']));
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -511,7 +513,7 @@ export function CamposMedioPago({ valor, onCambiar, importe }: { valor: MedioPag
       </div>
       {sinCuentas && valor.cuenta === '' && (
         <p className="text-xs text-amber-700">
-          {tieneAlgunPermiso(getUser(), ['tesoreria:write']) ? (
+          {puedeAltaCuenta ? (
             <>
               Para pagar desde el banco, crea antes la cuenta (con su subcuenta 572) en{' '}
               <Link href="/dashboard/tesoreria/cuentas" className="font-medium underline">

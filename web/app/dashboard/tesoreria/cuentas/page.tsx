@@ -7,7 +7,7 @@ import { parseImporte } from '@/lib/moneda';
 import { CuentaBancariaCard } from '../components/CuentaBancariaCard';
 import { Info, Plus } from '@phosphor-icons/react';
 
-/** Quien no puede dar de alta cuentas (el servidor pide tesoreria:write). */
+/** Quien no puede dar de alta cuentas (el servidor pide admin:empresa). */
 const PIDE_AL_ADMIN = 'Pide al administrador de la empresa que dé de alta la cuenta bancaria.';
 
 /** GET /treasury/bank-accounts/subcuenta-propuesta */
@@ -77,8 +77,8 @@ export default function CuentasPage() {
     return () => window.removeEventListener(EVENTO_SESION, alActualizar);
   }, []);
 
-  // El administrador (global o de la empresa) siempre puede: su permiso es '*'.
-  const puedeCrear = tieneAlgunPermiso(user, ['tesoreria:write']);
+  // Dar de alta una cuenta o cambiar su subcuenta: solo el administrador (global o de la empresa).
+  const puedeCrear = tieneAlgunPermiso(user, ['admin:empresa']);
 
   // Al abrir el formulario se propone la subcuenta: la siguiente 572 libre (se puede cambiar).
   useEffect(() => {

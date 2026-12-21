@@ -525,8 +525,8 @@ function ModalCobro({
   // pagos: el banco, y si no hay ninguno no se elige nada (no la caja a escondidas).
   const alContado = formaPago === 'CONTADO';
   const [errorCuentas, setErrorCuentas] = useState(false);
-  // Dar de alta una cuenta bancaria pide permiso de Tesorería (el administrador siempre lo tiene).
-  const [puedeCrearBanco] = useState(() => tieneAlgunPermiso(getUser(), ['tesoreria:write']));
+  // Dar de alta una cuenta bancaria es del administrador de la empresa (el servidor pide admin:empresa).
+  const [puedeCrearBanco] = useState(() => tieneAlgunPermiso(getUser(), ['admin:empresa']));
   const [avisoCuenta, setAvisoCuenta] = useState('');
   const cajaRef = useRef<HTMLDivElement>(null);
   const fechaRef = useRef<HTMLInputElement>(null);
