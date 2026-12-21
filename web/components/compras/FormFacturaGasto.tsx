@@ -10,6 +10,7 @@ import { CuentaLinea } from '@/components/contabilidad/CuentaLinea';
 import { useAvisoPlanAnterior } from '@/components/contabilidad/AvisoPlanAnterior';
 import { formatoImporte, parseImporte } from '@/lib/moneda';
 import { conDevengoFuera, conNombreNumeroFiscal, nombreNumeroFiscal, numeroFiscalEnFrase, origenDePais, PAISES, pareceNifIvaUe, useEmpresaEspanola } from '@/lib/fiscal';
+import { avisoProveedorExtranjero, rotuloIvaIntra, TIPOS_IVA_INTRA } from '@/lib/ivaIntraGasto';
 import {
   calcularTotales,
   conflictoGasto,
@@ -423,8 +424,8 @@ export default function FormFacturaGasto({
   // Como el servidor: país de la UE en ISO-2 o ISO-3. En un abono manda la original, que el servidor hereda.
   const esIntra = !empresaExtranjera && origenDePais(paisProveedor) === 'UE' && !rect && !esDua;
   const tipoIntraEfectivo = tipoIvaIntra ?? 21;
-  // Un servicio de un proveedor de la UE no es adquisición de bienes, aunque se autoliquide igual ([10]/[11]).
-  const rotuloIntra = tipoGasto === 'COMPRA' ? 'IVA de la adquisición intracomunitaria' : 'IVA que autoliquidas';
+  // Bienes y servicios: el mismo selector ([10]/[11] y [36]/[37]); un servicio no se llama «adquisición intracomunitaria».
+  const rotuloIntra = rotuloIvaIntra(tipoGasto);
   const retenciones = TIPO_GASTO_INFO[tipoGasto].retenciones;
   // La cuenta de la factura no es la del tipo de gasto marcado (p. ej. 629 con
   // «Profesionales independientes (623)»): se avisa debajo del tipo, para que el
@@ -946,8 +947,8 @@ export default function FormFacturaGasto({
           proveedorExtranjero &&
           !esDua && (
             <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-              Proveedor de fuera de España: la factura va sin IVA español y sin retención. Si es un servicio, marca la inversión del sujeto pasivo. Si son bienes importados,
-              el IVA que pagaste en la aduana se registra aparte, como DUA de importación.
+              {/* Con un proveedor de la UE no se ofrece la inversión del sujeto pasivo: el aviso manda al selector del tipo. */}
+              {avisoProveedorExtranjero(esIntra)}
             </p>
           )
         )}
@@ -1020,7 +1021,7 @@ export default function FormFacturaGasto({
               className={campoBase}
               {...marca('tipoIvaIntra')}
             >
-              {[21, 10, 4].map((t) => (
+              {TIPOS_IVA_INTRA.map((t) => (
                 <option key={t} value={t}>
                   {t} %
                 </option>

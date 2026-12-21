@@ -27,6 +27,7 @@ import { conNombreNumeroFiscal } from '@/lib/fiscal';
 import ContabilizarButton from '@/components/ContabilizarButton';
 import CobrosFactura from '@/components/CobrosFactura';
 import AplicacionesAbono from '@/components/compras/AplicacionesAbono';
+import { textoIvaIntraFicha } from '@/lib/ivaIntraGasto';
 
 export default function GastoDetailPage() {
   const gastoId = useParams().id as string;
@@ -340,7 +341,7 @@ export default function GastoDetailPage() {
           {gasto.tipoIvaIntra ? (
             <div>
               <dt className="text-sm text-slate-600">IVA</dt>
-              <dd className="font-semibold text-slate-900">IVA de la adquisición intracomunitaria al {gasto.tipoIvaIntra} %</dd>
+              <dd className="font-semibold text-slate-900">{textoIvaIntraFicha(gasto.tipoGasto, gasto.tipoIvaIntra)}</dd>
             </div>
           ) : null}
           {/* Un DUA no es gasto: no tiene cuenta de gasto (su asiento es 472 contra el acreedor). */}
