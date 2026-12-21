@@ -1458,7 +1458,7 @@ export default function FormFacturaGasto({
                         {!OPCIONES_DEDUCIBLE.some(([v]) => v === l.porcentajeDeducible) && <option value={l.porcentajeDeducible}>{l.porcentajeDeducible} %</option>}
                       </select>
                     </div>
-                    <p className={ayuda}>La parte no deducible se suma al gasto y no entra en el 303.</p>
+                    <p className={ayuda}>La parte no deducible del IVA se suma al gasto y no se deduce en el 303 (la base va entera).</p>
                   </div>
                 )}
               </div>
