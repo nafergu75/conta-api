@@ -19,6 +19,8 @@ const SOLO_ADMINISTRADOR = [
   ['components/CobrosFactura.tsx', 'puedeCrearBanco'],
   ['app/dashboard/nominas/comun.tsx', 'puedeAltaCuenta'],
   ['app/dashboard/contabilidad/arranque/DatosAMano.tsx', 'puedeCuentas'],
+  // Cierre y deshacer cierre del ejercicio
+  ['app/dashboard/contabilidad/cierre-ejercicio/page.tsx', 'puedeCerrar'],
 ];
 
 for (const [fichero, variable] of SOLO_ADMINISTRADOR) {
@@ -30,3 +32,8 @@ for (const [fichero, variable] of SOLO_ADMINISTRADOR) {
   });
 }
 
+
+test('el contable sigue viendo cerrar meses: la página de cierre separa leer y cerrar', () => {
+  const codigo = leer('app/dashboard/contabilidad/cierre-ejercicio/page.tsx');
+  assert.doesNotMatch(codigo, /tieneAlgunPermiso\([^)]*\['contabilidad:write'\]\)/);
+});

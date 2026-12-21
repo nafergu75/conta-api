@@ -59,7 +59,8 @@ const NOMBRE_TIPO: Record<string, string> = {
 };
 
 export default function CierreEjercicioPage() {
-  const puedeEditar = tieneAlgunPermiso(getUser(), ['contabilidad:write']);
+  // Cerrar el ejercicio y deshacer el cierre: solo el administrador de la empresa (admin:empresa).
+  const puedeCerrar = tieneAlgunPermiso(getUser(), ['admin:empresa']);
   // Año en curso en España, calculado al abrir la pantalla (no al cargar el módulo).
   const anioActual = anioEspana();
   const aniosEmpresa = useAniosEmpresa();
@@ -231,7 +232,7 @@ export default function CierreEjercicioPage() {
             </Link>
           )}
 
-          {vista.siguiente.apertura && puedeEditar && (
+          {vista.siguiente.apertura && puedeCerrar && (
             <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-4 text-sm">
               <input type="checkbox" className="mt-1" checked={reemplazarApertura} onChange={(e) => setReemplazarApertura(e.target.checked)} />
               <span>
@@ -282,7 +283,10 @@ export default function CierreEjercicioPage() {
             </details>
           ))}
 
-          {puedeEditar && (
+          {!puedeCerrar && (
+            <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">Cerrar el ejercicio lo hace el administrador de la empresa.</p>
+          )}
+          {puedeCerrar && (
             <div className="rounded-lg border border-slate-200 bg-white p-4">
               {!confirmando ? (
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -337,7 +341,7 @@ export default function CierreEjercicioPage() {
               </ul>
             )}
           </div>
-          {puedeEditar &&
+          {puedeCerrar &&
             (vista.puedeDeshacer ? (
               <button onClick={deshacer} disabled={ocupado} className={botonSecundario}>
                 <ArrowCounterClockwise size={16} /> {ocupado ? 'Deshaciendo...' : 'Deshacer cierre'}
