@@ -5,6 +5,7 @@ import React, { useState, useRef , Suspense} from 'react';
 import { useRouter } from 'next/navigation';
 import { Upload, X, Check, AlertCircle, Loader } from 'lucide-react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { errorTamanoSubida } from '@/lib/limiteSubida';
 
 interface UploadedFile {
   file: File;
@@ -60,6 +61,12 @@ function OcrUploadPageInner() {
 
     for (let i = 0; i < files.length; i++) {
       const fileData = files[i];
+      // Mas de 4 MB no pasa por el servidor (CFG-14): se marca sin enviarlo.
+      const muyGrande = errorTamanoSubida(fileData.file);
+      if (muyGrande) {
+        setFiles((prev) => prev.map((f, idx) => (idx === i ? { ...f, status: 'error', error: muyGrande } : f)));
+        continue;
+      }
 
       try {
         setFiles((prev) =>
@@ -168,7 +175,7 @@ function OcrUploadPageInner() {
         <h3 className="text-lg font-semibold text-gray-900">Arrastra tus PDFs aquí</h3>
         <p className="text-gray-600 mt-2">o haz clic para seleccionar archivos</p>
         <p className="text-xs text-gray-500 mt-4">
-          Soporta PDF hasta 150MB • Máx 20 archivos por carga
+          Soporta PDF hasta 4 MB • Máx 20 archivos por carga
         </p>
         <input
           ref={fileInputRef}

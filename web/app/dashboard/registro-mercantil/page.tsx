@@ -23,6 +23,7 @@ import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { anioDeTexto, anioEspana, hoyIso } from '@/lib/anios';
 import { refrescarAniosEmpresa } from '@/lib/useAniosEmpresa';
 import { diasEntre } from '@/lib/aeatCalendar';
+import { errorTamanoSubida } from '@/lib/limiteSubida';
 import { DatosMemoria } from './DatosMemoria';
 
 /**
@@ -802,6 +803,8 @@ function DialogoRegistro({
       );
     } else {
       if (!archivo) return setFalta('Elige el PDF de la diligencia.');
+      const muyGrande = errorTamanoSubida(archivo);
+      if (muyGrande) return setFalta(muyGrande);
       const datos = new FormData();
       datos.append('archivo', archivo);
       onEnviar(

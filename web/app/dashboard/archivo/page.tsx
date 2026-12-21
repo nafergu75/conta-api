@@ -18,6 +18,7 @@ import {
 import { apiDownload, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { anioEspana, hoyIso, trimestreEspana } from '@/lib/anios';
+import { errorTamanoSubida } from '@/lib/limiteSubida';
 
 /**
  * Archivo de facturas por año y trimestre: todo el historial de ventas y
@@ -586,6 +587,8 @@ function SubirFacturaModal({
     e.preventDefault();
     setError('');
     if (!fichero) return setError('Elige el fichero de la factura (PDF o imagen).');
+    const muyGrande = errorTamanoSubida(fichero);
+    if (muyGrande) return setError(muyGrande);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return setError('Indica la fecha de la factura.');
     // Admite "1.210,50" (formato español) y "1210.50".
     const texto = total.trim().replace(/\s|€/g, '');
