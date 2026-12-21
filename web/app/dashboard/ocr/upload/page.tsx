@@ -121,9 +121,9 @@ function OcrUploadPageInner() {
 
       {/* Tipo de factura */}
       <div className="bg-white rounded-lg border border-gray-200 p-6">
-        <label className="block text-sm font-semibold text-gray-900 mb-4">
+        <p className="block text-sm font-semibold text-gray-900 mb-4">
           Tipo de factura
-        </label>
+        </p>
         <div className="flex gap-4">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
@@ -150,10 +150,19 @@ function OcrUploadPageInner() {
 
       {/* Zona de carga */}
       <div
+        role="button"
+        tabIndex={0}
+        aria-label="Seleccionar PDFs"
         onDragOver={handleDragOver}
         onDrop={handleDrop}
-        className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
+        className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         onClick={() => fileInputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
       >
         <Upload className="w-12 h-12 text-gray-400 mx-auto mb-4" />
         <h3 className="text-lg font-semibold text-gray-900">Arrastra tus PDFs aquí</h3>

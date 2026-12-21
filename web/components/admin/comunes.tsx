@@ -74,7 +74,8 @@ export function Modal({
   }, [cerrar]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:px-4" onClick={cerrar}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:px-4" role="presentation" onClick={cerrar}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- solo evita que el clic dentro cierre el diálogo; no es un control */}
       <div
         role="dialog"
         aria-modal="true"

@@ -354,7 +354,8 @@ function NuevoProveedorModal({ onClose, onCreated }: { onClose: () => void; onCr
   const label = 'text-sm font-medium text-slate-700';
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center px-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center px-4" role="presentation" onClick={onClose}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- solo evita que el clic dentro cierre el diálogo; no es un control */}
       <div role="dialog" aria-modal="true" aria-labelledby="np-titulo" className="w-full max-w-lg bg-white rounded-xl shadow-xl p-6 max-h-[90dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <h2 id="np-titulo" className="text-lg font-semibold text-slate-900">

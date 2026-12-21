@@ -477,8 +477,10 @@ function Dialogo({
     // Ventana: la capa no recoge el raton (la pagina de detras se desplaza con la rueda y responde a los clics).
     <div
       className={ventana ? 'pointer-events-none fixed inset-0 z-[70]' : 'fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4'}
+      role="presentation"
       onMouseDown={(e) => !ventana && e.target === e.currentTarget && onCerrar()}
     >
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- el teclado del diálogo: Tab no sale de la caja y Escape cierra */}
       <div
         ref={cajaRef}
         role="dialog"
@@ -494,6 +496,7 @@ function Dialogo({
       >
         {/* El titulo no se va con el desplazamiento: el formulario puede ser mas alto que la pantalla. En la ventana, es la barra para moverla. */}
         <div
+          role="presentation"
           onPointerDown={empezarArrastre}
           onPointerMove={arrastrar}
           onPointerUp={soltar}

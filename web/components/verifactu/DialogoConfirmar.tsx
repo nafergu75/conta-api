@@ -97,6 +97,7 @@ export default function DialogoConfirmar({
       role="presentation"
       onClick={() => !ocupado && onCancelar()}
     >
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- solo evita que el clic dentro cierre el diálogo; no es un control */}
       <div
         ref={cajaRef}
         tabIndex={-1}

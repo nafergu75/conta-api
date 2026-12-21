@@ -726,7 +726,7 @@ function ModalCobro({
 
   return (
     <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-cobro">
-      <div ref={cajaRef} onKeyDown={alTeclear} className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl bg-white p-4 shadow-xl sm:p-6">
+      <div ref={cajaRef} role="presentation" onKeyDown={alTeclear} className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl bg-white p-4 shadow-xl sm:p-6">
         <div className="flex items-start justify-between">
           <h2 id="titulo-cobro" className="text-lg font-semibold text-slate-900">{t.registrar}</h2>
           <button type="button" onClick={onCerrar} className="rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Cerrar">

@@ -73,10 +73,10 @@ function Arranque() {
       ) : (
         <>
           {puedeLeer && puedeVerPendientes && (
-            <nav className="flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist">
+            <div className="flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist">
               {pestana('carga', 'La carga', RUTA_ARRANQUE)}
               {pestana('pendientes', `Facturas de ${A} pendientes`, `${RUTA_ARRANQUE}?vista=pendientes`)}
-            </nav>
+            </div>
           )}
           {vista === 'pendientes' ? puedeVerPendientes ? <Pendientes /> : <Nota tipo="info">Tu acceso no incluye ver cobros ni pagos.</Nota> : <Carga />}
         </>

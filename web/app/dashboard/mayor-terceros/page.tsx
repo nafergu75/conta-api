@@ -385,8 +385,9 @@ function DetalleTercero({ tipo, fila, periodo, onCerrar }: { tipo: Tipo; fila: F
   const datos = fila.nombre ? cuentasDe(fila) : detalle ? cuentasDe(detalle.tercero) : '';
 
   return (
-    <div className="fixed inset-0 z-50 !mt-0 flex items-stretch justify-end bg-slate-900/40" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Mayor de ${nombre}`}>
-      <div className="flex h-full w-full max-w-5xl flex-col bg-slate-50 shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 !mt-0 flex items-stretch justify-end bg-slate-900/40" onClick={onCerrar} role="presentation">
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- solo evita que el clic dentro cierre el diálogo; no es un control */}
+      <div className="flex h-full w-full max-w-5xl flex-col bg-slate-50 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Mayor de ${nombre}`}>
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-white p-4">
           <div className="min-w-0">
             <button onClick={onCerrar} className="mb-1 flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 sm:hidden">

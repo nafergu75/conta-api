@@ -347,14 +347,12 @@ export function Modal({ titulo, onCerrar, children, ancho = 'max-w-lg' }: { titu
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={titulo}
+      role="presentation"
       // Va dentro de contenedores con space-y-*: sin esto hereda su margen superior y deja una franja sin tapar.
       style={{ margin: 0 }}
       onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}
     >
-      <div className={`max-h-[92dvh] w-full ${ancho} overflow-y-auto rounded-t-xl bg-white p-5 shadow-lg sm:rounded-lg sm:p-6`}>
+      <div role="dialog" aria-modal="true" aria-label={titulo} className={`max-h-[92dvh] w-full ${ancho} overflow-y-auto rounded-t-xl bg-white p-5 shadow-lg sm:rounded-lg sm:p-6`}>
         <div className="mb-4 flex items-start justify-between gap-3">
           <h2 className="text-lg font-semibold text-slate-900">{titulo}</h2>
           <button type="button" onClick={onCerrar} className="rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Cerrar">

@@ -301,10 +301,12 @@ function NuevoClienteModal({
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center px-4"
+      role="presentation"
       onClick={onClose}
     >
       <div
         className="w-full max-w-md bg-white rounded-xl shadow-xl p-6 max-h-[90dvh] overflow-y-auto"
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-5">

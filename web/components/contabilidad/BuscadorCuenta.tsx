@@ -174,6 +174,7 @@ export function BuscadorCuenta({
           ) : (
             <>
               {visibles.map((c, i) => (
+                // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- el teclado elige desde el cuadro de búsqueda (aria-activedescendant)
                 <li
                   key={c.codigo}
                   id={`${id}-op-${i}`}

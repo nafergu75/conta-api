@@ -268,6 +268,7 @@ function Movimientos() {
                 </select>
               </div>
               <div className="col-span-2">
+                {/* eslint-disable-next-line jsx-a11y/label-has-associated-control -- htmlFor condicional: con tercero elegido no hay campo que nombrar */}
                 <label htmlFor={terceroVisto ? undefined : 'mov-tercero'} className={ETIQUETA}>
                   Cliente o proveedor
                 </label>

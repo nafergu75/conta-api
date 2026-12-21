@@ -239,7 +239,8 @@ function ModalAplicar({ gasto, onCerrar, onHecho }: { gasto: GastoDetalle; onCer
   };
 
   return (
-    <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-slate-900/40 p-4" onClick={onCerrar}>
+    <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-slate-900/40 p-4" role="presentation" onClick={onCerrar}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- solo evita que el clic dentro cierre el diálogo; no es un control */}
       <form
         onSubmit={aplicar}
         role="dialog"

@@ -217,6 +217,7 @@ export function MensajeComprobacion({
 export function Dialogo({ titulo, children, onCerrar, ancho = 'max-w-lg' }: { titulo: string; children: ReactNode; onCerrar: () => void; ancho?: string }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onClick={onCerrar}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- solo evita que el clic dentro cierre el diálogo; no es un control */}
       <div
         role="dialog"
         aria-modal="true"

@@ -112,7 +112,6 @@ export function CuentaLinea({ tipo, catalogo, valor, onCambiar, porDefecto, line
           type="button"
           disabled={disabled}
           aria-expanded={abierto}
-          aria-invalid={invalido || undefined}
           aria-describedby={invalido && idError ? idError : undefined}
           onClick={() => (abierto ? cerrar() : setAbierto(true))}
           className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline disabled:opacity-50"
