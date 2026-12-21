@@ -1,38 +1,18 @@
-# Conta API
+# Conta API (frontend)
 
-Accounting API backend service for managing financial operations.
-
-## Installation
-
-```bash
-npm install
-```
-
-## Development
+La aplicación es la web Next.js de la carpeta `web/` (en Vercel, Root Directory = `web`).
+Todos los comandos se ejecutan dentro de `web/`:
 
 ```bash
-npm run dev
-```
-
-## Build
-
-```bash
+cd web
+npm ci
+npm run dev        # desarrollo
+npm run typecheck  # tipos
+npm run lint
+npm test           # tests unitarios (node --test)
 npm run build
-```
-
-## Production
-
-```bash
-npm start
-```
-
-## Testing
-
-```bash
-npm test
 ```
 
 ## License
 
 MIT
-# Forced rebuild at mi.,  1 de jul. de 2026  8:31:52
