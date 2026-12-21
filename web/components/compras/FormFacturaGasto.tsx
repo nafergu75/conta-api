@@ -31,7 +31,7 @@ import {
   type TipoGasto,
 } from '@/lib/compras';
 import { bloqueParaEnviar, type EstadoRectificacion, faltaEnBloque, type LineaCuerpo, signoDe } from '@/lib/rectificativasGasto';
-import { enviaPorcentajeDeducible } from '@/lib/ivaDeducibleGasto';
+import { AYUDA_IVA_DEDUCIBLE, enviaPorcentajeDeducible } from '@/lib/ivaDeducibleGasto';
 import BloqueRectificacion, { LineasOriginal } from './BloqueRectificacion';
 import { CONCEPTOS } from './disenoConceptos';
 
@@ -1474,7 +1474,7 @@ export default function FormFacturaGasto({
                         {!OPCIONES_DEDUCIBLE.some(([v]) => v === l.porcentajeDeducible) && <option value={l.porcentajeDeducible}>{l.porcentajeDeducible} %</option>}
                       </select>
                     </div>
-                    <p className={ayuda}>La parte no deducible del IVA se suma al gasto y no se deduce en el 303 (la base va entera).</p>
+                    <p className={ayuda}>{AYUDA_IVA_DEDUCIBLE}</p>
                   </div>
                 )}
               </div>

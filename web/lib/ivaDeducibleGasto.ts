@@ -12,3 +12,12 @@ export function enviaPorcentajeDeducible(
 ): boolean {
   return l.porcentajeDeducible !== 100 || !!l.deducibleDeOriginal || ctx.rectificativa || ctx.editando;
 }
+
+/**
+ * Ayuda bajo el selector del IVA deducible (FIS-04). Es el límite de los arts. 95
+ * y 96 de la Ley del IVA (p. ej. turismo al 50 %), no la prorrata: según el manual
+ * de IVA 2026 de la AEAT, en el 303 y el 390 va la parte deducible de la base y
+ * del IVA, y el resto de la base, en la casilla 232 del 390.
+ */
+export const AYUDA_IVA_DEDUCIBLE =
+  'La parte no deducible del IVA se suma al gasto. En el 303 se declara solo la parte deducible, de la base y del IVA; el resto de la base va en la casilla 232 del resumen anual (390).';

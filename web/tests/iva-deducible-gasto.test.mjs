@@ -25,3 +25,13 @@ test('al editar: el 100 se manda aunque la línea no venga marcada de la origina
 test('copiada de la original: se manda siempre', () => {
   assert.equal(enviaPorcentajeDeducible({ porcentajeDeducible: 100, deducibleDeOriginal: true }, alta), true);
 });
+
+// FIS-04 (manual de IVA 2026 de la AEAT): con el % por línea, en el 303 va la base de la
+// parte deducible y el resto de la base va en la casilla 232 del 390; no la base entera.
+test('texto de ayuda: parte deducible de la base y del IVA en el 303, el resto de la base en la 232 del 390', async () => {
+  const { AYUDA_IVA_DEDUCIBLE } = await import('../lib/ivaDeducibleGasto.ts');
+  assert.equal(typeof AYUDA_IVA_DEDUCIBLE, 'string');
+  assert.doesNotMatch(AYUDA_IVA_DEDUCIBLE, /base va entera/);
+  assert.match(AYUDA_IVA_DEDUCIBLE, /parte deducible/);
+  assert.match(AYUDA_IVA_DEDUCIBLE, /232/);
+});
