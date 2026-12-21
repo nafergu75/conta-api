@@ -14,6 +14,7 @@ import { Declaraciones } from '../components/Declaraciones';
 import { LiquidacionIva } from '../components/LiquidacionIva';
 import { Tooltip } from '../components/Tooltip';
 import { formatoImporte, importeParaEnviar } from '@/lib/moneda';
+import { textoOrigenCompensar, type ACompensar303 } from '@/lib/compensar303';
 
 type TipoDeclaracion = 'I' | 'U' | 'C' | 'D' | 'N';
 
@@ -35,7 +36,7 @@ interface Modelo303 {
   casillas303: Casilla303[];
   tipoDeclaracion: TipoDeclaracion;
   tiposDeclaracion: Array<{ codigo: TipoDeclaracion; nombre: string }>;
-  aCompensar: { importe: number; origen: 'manual' | 'periodo-anterior' | 'sin-dato' | 'presentado'; periodo?: string; estado?: string };
+  aCompensar: ACompensar303;
   cuentas: Array<{ id: string; iban: string; banco: string | null }>;
   cuentaBancariaId: string | null;
   sinActividad: boolean;
@@ -229,14 +230,9 @@ function Modelo303() {
   const presentado = modelo.estado === 'presentado';
   // Año de la gestoría (lo dice el servidor con el aviso, o los años de la empresa).
   const gestoria = !!modelo.avisoGestoria || aniosGestoria.includes(modelo.ejercicio);
-  const origenCompensar =
-    modelo.aCompensar.origen === 'presentado'
-      ? 'Es el importe que se presentó.'
-      : modelo.aCompensar.origen === 'periodo-anterior'
-      ? `Sale del 303 del ${modelo.aCompensar.periodo}${modelo.aCompensar.estado === 'presentado' ? ' (presentado)' : ' (sin presentar)'}.`
-      : modelo.aCompensar.origen === 'manual'
-        ? 'Importe puesto a mano.'
-        : 'No hay un 303 anterior guardado: si tienes cuotas pendientes de compensar, escríbelas aquí.';
+  const origenCompensar = textoOrigenCompensar(modelo.aCompensar);
+  // FIS-11: lo que sale a compensar en el 303 anterior sin guardar solo se aplica si se acepta.
+  const propuestaCompensar = modelo.aCompensar.origen === 'calculado-sin-guardar' ? modelo.aCompensar.propuesta ?? 0 : 0;
 
   return (
     <div className="space-y-6">
@@ -293,7 +289,20 @@ function Modelo303() {
               </button>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-500">{origenCompensar}</p>
+          <p className={`mt-1 text-xs ${propuestaCompensar > 0 ? 'text-amber-700' : 'text-slate-500'}`}>{origenCompensar}</p>
+          {propuestaCompensar > 0 && !presentado && !opciones.aCompensar && (
+            <button
+              type="button"
+              onClick={() => {
+                const texto = propuestaCompensar.toFixed(2).replace('.', ',');
+                setCompensarEscrito(texto);
+                setOpciones((o) => ({ ...o, aCompensar: texto, tipoDeclaracion: '' }));
+              }}
+              className="mt-1 text-sm font-medium text-blue-700 hover:text-blue-800"
+            >
+              Usar {eur.format(propuestaCompensar)}
+            </button>
+          )}
         </div>
 
         {conCuenta && (
