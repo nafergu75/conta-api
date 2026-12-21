@@ -1188,7 +1188,7 @@ export default function FormFacturaGasto({
                 ))}
               </datalist>
               <p className={ayuda}>
-                Vacía, se usa la del tipo de gasto. Tiene que ser una cuenta del grupo 6 de tu plan contable (por ejemplo, 629 Otros servicios). Vale para las líneas que no
+                Vacía, se usa la del tipo de gasto. Tiene que ser una cuenta del grupo 6 de tu plan contable (por ejemplo, 629 Otros servicios) o, en las compras, de inmovilizado (20 a 23, por ejemplo 217 Equipos para procesos de información). Vale para las líneas que no
                 tienen una cuenta propia: cada línea se puede llevar a otra con «Cambiar cuenta».
               </p>
             </div>

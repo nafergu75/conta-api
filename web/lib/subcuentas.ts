@@ -18,7 +18,7 @@ import { apiFetch, companyPath, errorMessage } from './api';
 // Cuentas de gasto e ingreso por linea
 // ---------------------------------------------------------------------------
 
-/** gasto: grupo 6. venta: 70x (incluye 705). servicio: solo 705. */
+/** gasto: grupo 6 e inmovilizado 20 a 23 (solo en compras). venta: 70x (incluye 705). servicio: solo 705. */
 export type TipoCuentaLinea = 'gasto' | 'venta' | 'servicio';
 
 export interface CuentaElegible {

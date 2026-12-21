@@ -18,8 +18,8 @@ import {
  * Cuenta de gasto o de ingreso de una linea de factura.
  *
  * Plegado: «Cuenta: 628 Suministros (la del tipo de gasto) · Cambiar cuenta».
- * Desplegado: buscador con las cuentas del plan de ese tipo (grupo 6 en gastos,
- * 70x en ventas) y «Crear subcuenta nueva», que propone el siguiente codigo libre
+ * Desplegado: buscador con las cuentas del plan de ese tipo (grupo 6 e
+ * inmovilizado 20 a 23 en gastos, 70x en ventas) y «Crear subcuenta nueva», que propone el siguiente codigo libre
  * bajo la cuenta elegida y solo pide el nombre. La subcuenta queda en el plan
  * para las facturas siguientes. Todo sin salir de la factura.
  *
