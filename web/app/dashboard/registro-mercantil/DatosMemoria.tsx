@@ -37,6 +37,7 @@ interface Notas {
   hechosPosteriores: string;
   otraInformacion: string;
   capitalTitulos: string;
+  subvencionesDetalle: string;
 }
 
 const SOCIEDAD_VACIA: Sociedad = {
@@ -64,6 +65,7 @@ const NOTAS_VACIAS: Notas = {
   hechosPosteriores: '',
   otraInformacion: '',
   capitalTitulos: '',
+  subvencionesDetalle: '',
 };
 
 const aTexto = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -269,6 +271,16 @@ export function DatosMemoria({ fyId, ejercicio, puedeEditar }: { fyId: string; e
             disabled={off}
             ancho="md:col-span-2"
             ayuda="Por ejemplo: 3.000 participaciones de 1 € de valor nominal."
+          />
+          <Campo
+            id="m-subvenciones"
+            label="Subvenciones: entidad que las concede y finalidad"
+            valor={notas.subvencionesDetalle}
+            onChange={nn('subvencionesDetalle')}
+            area
+            disabled={off}
+            ancho="md:col-span-2"
+            ayuda="Solo si la empresa tiene subvenciones (cuentas 13 o 740/746/747). Por ejemplo: Generalitat Valenciana, para la compra de maquinaria."
           />
           <Campo id="m-otra" label="Otra información (opcional)" valor={notas.otraInformacion} onChange={nn('otraInformacion')} area disabled={off} ancho="md:col-span-2" />
         </div>
