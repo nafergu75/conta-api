@@ -390,7 +390,7 @@ export default function LectorGastosPage() {
         <p role="status" className="sr-only">
           {anuncio}
         </p>
-        <input ref={inputRef} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={alElegir} className="hidden" tabIndex={-1} aria-hidden="true" />
+        <input ref={inputRef} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={alElegir} className="hidden" tabIndex={-1} aria-hidden="true" aria-label="Archivo de la factura de gasto" />
         {/* El archivo se puede soltar en cualquier parte de la pagina, no solo en la zona de subida. */}
         <SoltarFactura
           activo={puedeEscribir}

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -24,6 +24,28 @@ const SENALADOS = [
   'app/dashboard/clientes/page.tsx',
   'app/dashboard/fiscal/modelo-347/page.tsx',
 ];
+
+// Formularios de facturas, compras y cierre (bloque 6): se recorren las carpetas enteras para
+// que un campo nuevo sin nombre accesible también haga fallar la prueba.
+const CARPETAS_FORMULARIOS = [
+  'app/dashboard/facturas',
+  'components/ventas',
+  'app/dashboard/compras',
+  'components/compras',
+  'components/lector',
+  'app/dashboard/contabilidad/cierre-ejercicio',
+];
+const FICHEROS_SUELTOS = ['components/CobrosFactura.tsx'];
+
+function ficherosTsx(rel) {
+  return readdirSync(path.join(raiz, rel), { withFileTypes: true }).flatMap((e) => {
+    const hijo = `${rel}/${e.name}`;
+    if (e.isDirectory()) return ficherosTsx(hijo);
+    return e.name.endsWith('.tsx') ? [hijo] : [];
+  });
+}
+
+const FORMULARIOS = [...CARPETAS_FORMULARIOS.flatMap(ficherosTsx), ...FICHEROS_SUELTOS];
 
 const nombreAttr = (a) => (a.type === 'JSXAttribute' && a.name.type === 'JSXIdentifier' ? a.name.name : null);
 const literal = (a) => (a.value && a.value.type === 'Literal' ? String(a.value.value) : null);
@@ -68,12 +90,12 @@ const reglaCampoSinNombre = {
   },
 };
 
-test('los campos señalados tienen nombre accesible (no basta el placeholder)', () => {
+test('los campos señalados y los de facturas, compras y cierre tienen nombre accesible (no basta el placeholder)', () => {
   const linter = new Linter();
   linter.defineParser('ts', require('@typescript-eslint/parser'));
   linter.defineRule('campo-sin-nombre', reglaCampoSinNombre);
   const fallos = [];
-  for (const rel of SENALADOS) {
+  for (const rel of [...SENALADOS, ...FORMULARIOS]) {
     const codigo = readFileSync(path.join(raiz, rel), 'utf8');
     const mensajes = linter.verify(
       codigo,
