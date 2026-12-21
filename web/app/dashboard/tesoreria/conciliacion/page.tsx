@@ -238,10 +238,11 @@ function ConciliacionPageInner() {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
+                <label htmlFor="conc-tipo-origen" className="block text-sm font-medium text-slate-700 mb-2">
                   Tipo de origen
                 </label>
                 <select
+                  id="conc-tipo-origen"
                   value={formReconciliacion.tipoOrigen}
                   onChange={(e) =>
                     setFormReconciliacion({ ...formReconciliacion, tipoOrigen: e.target.value, origenId: '' })
@@ -277,10 +278,11 @@ function ConciliacionPageInner() {
               </div>
               ) : (
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
+                <label htmlFor="conc-factura-id" className="block text-sm font-medium text-slate-700 mb-2">
                   ID de la factura
                 </label>
                 <input
+                  id="conc-factura-id"
                   type="text"
                   placeholder="ID de la factura de venta"
                   value={formReconciliacion.origenId}

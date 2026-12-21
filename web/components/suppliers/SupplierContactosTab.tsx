@@ -149,6 +149,7 @@ export function SupplierContactosTab({ supplierId, companyId }: SupplierContacto
             <input
               type="text"
               placeholder="Nombre *"
+              aria-label="Nombre"
               value={formData.nombre}
               onChange={e => setFormData({ ...formData, nombre: e.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
@@ -156,6 +157,7 @@ export function SupplierContactosTab({ supplierId, companyId }: SupplierContacto
             <input
               type="text"
               placeholder="Apellido"
+              aria-label="Apellido"
               value={formData.apellido}
               onChange={e => setFormData({ ...formData, apellido: e.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
@@ -163,6 +165,7 @@ export function SupplierContactosTab({ supplierId, companyId }: SupplierContacto
             <input
               type="email"
               placeholder="Email"
+              aria-label="Email"
               value={formData.email}
               onChange={e => setFormData({ ...formData, email: e.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
@@ -170,11 +173,13 @@ export function SupplierContactosTab({ supplierId, companyId }: SupplierContacto
             <input
               type="tel"
               placeholder="Teléfono"
+              aria-label="Teléfono"
               value={formData.telefono}
               onChange={e => setFormData({ ...formData, telefono: e.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             />
             <select
+              aria-label="Rol del contacto"
               value={formData.rol}
               onChange={e => setFormData({ ...formData, rol: e.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"

@@ -132,8 +132,9 @@ function OcrSessionsPageInner() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Estado */}
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-2">Estado</label>
+              <label htmlFor="ocr-filtro-estado" className="block text-xs font-semibold text-gray-700 mb-2">Estado</label>
               <select
+                id="ocr-filtro-estado"
                 value={filters.status}
                 onChange={(e) => setFilters({ ...filters, status: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
@@ -148,8 +149,9 @@ function OcrSessionsPageInner() {
 
             {/* Tipo */}
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-2">Tipo</label>
+              <label htmlFor="ocr-filtro-tipo" className="block text-xs font-semibold text-gray-700 mb-2">Tipo</label>
               <select
+                id="ocr-filtro-tipo"
                 value={filters.invoiceType}
                 onChange={(e) => setFilters({ ...filters, invoiceType: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
@@ -162,8 +164,9 @@ function OcrSessionsPageInner() {
 
             {/* Rango de fechas */}
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-2">Período</label>
+              <label htmlFor="ocr-filtro-periodo" className="block text-xs font-semibold text-gray-700 mb-2">Período</label>
               <select
+                id="ocr-filtro-periodo"
                 value={filters.dateRange}
                 onChange={(e) => setFilters({ ...filters, dateRange: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"

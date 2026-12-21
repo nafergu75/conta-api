@@ -100,7 +100,7 @@ export default function ClientesPage() {
       <main className="max-w-6xl mx-auto px-4 md:px-8 py-8 flex flex-col gap-6">
         {/* Buscador */}
         <section className="rounded-lg border border-slate-200 bg-white p-4">
-          <label className="block text-sm font-medium text-slate-700 mb-2">
+          <label htmlFor="clientes-buscar" className="block text-sm font-medium text-slate-700 mb-2">
             Buscar cliente
           </label>
           <div className="relative">
@@ -109,6 +109,7 @@ export default function ClientesPage() {
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
+              id="clientes-buscar"
               type="text"
               placeholder="Nombre, NIF o subcuenta"
               value={search}

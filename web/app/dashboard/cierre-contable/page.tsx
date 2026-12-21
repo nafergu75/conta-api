@@ -374,10 +374,11 @@ export default function CierrePage() {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="cierre-doc-tipo" className="block text-sm font-medium text-gray-700 mb-1">
                   Tipo de Documento
                 </label>
                 <select
+                  id="cierre-doc-tipo"
                   value={uploadData.tipo}
                   onChange={(e) =>
                     setUploadData({
@@ -395,10 +396,11 @@ export default function CierrePage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="cierre-doc-archivo" className="block text-sm font-medium text-gray-700 mb-1">
                   Archivo (PDF, Excel)
                 </label>
                 <input
+                  id="cierre-doc-archivo"
                   type="file"
                   accept=".pdf,.xls,.xlsx"
                   onChange={(e) =>

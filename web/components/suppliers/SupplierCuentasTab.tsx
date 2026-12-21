@@ -162,6 +162,7 @@ export function SupplierCuentasTab({ supplierId, companyId }: SupplierCuentasTab
             <input
               type="text"
               placeholder="IBAN *"
+              aria-label="IBAN"
               value={formData.iban}
               onChange={e => setFormData({ ...formData, iban: e.target.value.toUpperCase() })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 font-mono"
@@ -169,6 +170,7 @@ export function SupplierCuentasTab({ supplierId, companyId }: SupplierCuentasTab
             <input
               type="text"
               placeholder="BIC/SWIFT"
+              aria-label="BIC/SWIFT"
               value={formData.bic}
               onChange={e => setFormData({ ...formData, bic: e.target.value.toUpperCase() })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 font-mono"
@@ -176,6 +178,7 @@ export function SupplierCuentasTab({ supplierId, companyId }: SupplierCuentasTab
             <input
               type="text"
               placeholder="Nombre del banco"
+              aria-label="Nombre del banco"
               value={formData.banco}
               onChange={e => setFormData({ ...formData, banco: e.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
@@ -183,11 +186,13 @@ export function SupplierCuentasTab({ supplierId, companyId }: SupplierCuentasTab
             <input
               type="text"
               placeholder="Alias (ej: Cuenta principal)"
+              aria-label="Alias"
               value={formData.alias}
               onChange={e => setFormData({ ...formData, alias: e.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             />
             <select
+              aria-label="Forma de pago por defecto"
               value={formData.formaPagoPorDefecto}
               onChange={e => setFormData({ ...formData, formaPagoPorDefecto: e.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"

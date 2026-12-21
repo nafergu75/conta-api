@@ -92,7 +92,7 @@ export function ExportSupplierModal({
 
           {/* Formato */}
           <div>
-            <label className="text-sm font-medium text-slate-700 mb-2 block">Formato de exportación</label>
+            <p className="text-sm font-medium text-slate-700 mb-2 block">Formato de exportación</p>
             <div className="flex gap-4">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -119,11 +119,12 @@ export function ExportSupplierModal({
 
           {/* Rango de fechas */}
           <div>
-            <label className="text-sm font-medium text-slate-700 mb-2 block">Rango de fechas (opcional)</label>
+            <p className="text-sm font-medium text-slate-700 mb-2 block">Rango de fechas (opcional)</p>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-xs text-slate-600 mb-1 block">Desde</label>
+                <label htmlFor="export-proveedor-desde" className="text-xs text-slate-600 mb-1 block">Desde</label>
                 <input
+                  id="export-proveedor-desde"
                   type="date"
                   value={fechaDesde}
                   onChange={e => setFechaDesde(e.target.value)}
@@ -131,8 +132,9 @@ export function ExportSupplierModal({
                 />
               </div>
               <div>
-                <label className="text-xs text-slate-600 mb-1 block">Hasta</label>
+                <label htmlFor="export-proveedor-hasta" className="text-xs text-slate-600 mb-1 block">Hasta</label>
                 <input
+                  id="export-proveedor-hasta"
                   type="date"
                   value={fechaHasta}
                   onChange={e => setFechaHasta(e.target.value)}
@@ -144,7 +146,7 @@ export function ExportSupplierModal({
 
           {/* Opciones de inclusión */}
           <div>
-            <label className="text-sm font-medium text-slate-700 mb-2 block">Incluir información</label>
+            <p className="text-sm font-medium text-slate-700 mb-2 block">Incluir información</p>
             <div className="space-y-2">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
