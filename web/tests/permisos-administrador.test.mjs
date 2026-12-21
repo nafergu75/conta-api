@@ -21,6 +21,9 @@ const SOLO_ADMINISTRADOR = [
   ['app/dashboard/contabilidad/arranque/DatosAMano.tsx', 'puedeCuentas'],
   // Cierre y deshacer cierre del ejercicio
   ['app/dashboard/contabilidad/cierre-ejercicio/page.tsx', 'puedeCerrar'],
+  // Datos de la empresa (PUT /legal-config)
+  ['app/dashboard/empresa/page.tsx', 'puedeEditar'],
+  ['app/dashboard/registro-mercantil/DatosMemoria.tsx', 'puedeDatosEmpresa'],
 ];
 
 for (const [fichero, variable] of SOLO_ADMINISTRADOR) {
@@ -32,6 +35,10 @@ for (const [fichero, variable] of SOLO_ADMINISTRADOR) {
   });
 }
 
+test('la memoria solo guarda los datos de la sociedad si es el administrador', () => {
+  const codigo = leer('app/dashboard/registro-mercantil/DatosMemoria.tsx');
+  assert.match(codigo, /if \(puedeDatosEmpresa\) await guardarDatosEmpresa\(/);
+});
 
 test('el contable sigue viendo cerrar meses: la página de cierre separa leer y cerrar', () => {
   const codigo = leer('app/dashboard/contabilidad/cierre-ejercicio/page.tsx');

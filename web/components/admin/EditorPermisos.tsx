@@ -182,9 +182,9 @@ export default function EditorPermisos({ catalogo, rol, areas, onChange, empresa
 
       <ul className="flex list-disc flex-col gap-1 pl-4 text-xs text-slate-500">
         <li>Ver Contabilidad deja consultar también facturas, clientes, proveedores y movimientos, porque salen en los libros. No incluye las nóminas.</li>
-        <li>Modificar Contabilidad deja también cambiar los datos de la empresa y el catálogo de productos, y apuntar cobros y pagos de facturas.</li>
+        <li>Modificar Contabilidad deja también cambiar el logo de la empresa y el catálogo de productos, y apuntar cobros y pagos de facturas.</li>
         <li>Impuestos incluye los modelos y ficheros para la AEAT.</li>
-        <li>Las plantillas de documentos y los ajustes de Carmen y del lector de facturas solo los cambia el perfil Administrador.</li>
+        <li>Los datos de la empresa, el alta de cuentas bancarias, el cierre del ejercicio, las plantillas de documentos y los ajustes de Carmen y del lector de facturas solo los cambia el perfil Administrador.</li>
       </ul>
     </div>
   );
