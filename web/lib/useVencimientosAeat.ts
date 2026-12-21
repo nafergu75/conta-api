@@ -18,6 +18,8 @@ export interface ModeloImpuestoResumen {
   estado: 'vigente' | 'expirado' | 'presentado' | 'omitido';
   /** Último día para presentarlo (AAAA-MM-DD), ya pasado al día hábil. */
   fechaVencimiento: string;
+  /** Último día para domiciliar el pago (AAAA-MM-DD); solo si el servidor la da por segura (FIS-18). */
+  fechaDomiciliacion?: string;
   diasHastaVencimiento?: number;
   diasDesdeVencimiento?: number;
   tieneBorrador: boolean;

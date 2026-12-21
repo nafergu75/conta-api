@@ -10,6 +10,7 @@ import { anioDeTexto, hoyIso } from '@/lib/anios';
 import { enlaceModelo, textoPeriodoModelo, trimestreAPresentar } from '@/lib/aeatCalendar';
 import { useAniosEmpresa, useElegido } from '@/lib/useAniosEmpresa';
 import { leerModelosImpuesto, useVencimientosAeat, type ModeloImpuestoResumen } from '@/lib/useVencimientosAeat';
+import { textoDomiciliacion } from '@/lib/domiciliacion';
 import SelectorAnio from '@/components/SelectorAnio';
 import { AlertCard } from '@/components/dashboard/AlertCard';
 import { ConfirmationModal } from '@/components/dashboard/ConfirmationModal';
@@ -146,6 +147,7 @@ function EstadoFiscal() {
   const fila = (m: ModeloImpuestoResumen) => {
     const vencido = m.estado === 'expirado';
     const fueraApp = m.estado === 'presentado' && m.origen === 'fuera-app';
+    const domiciliacion = textoDomiciliacion(m, hoyIso());
     return (
       <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm">
         <Link href={enlaceModelo(m.codigo, m.ejercicio, m.periodo)} className="w-14 font-mono font-semibold text-blue-700 hover:underline">
@@ -154,7 +156,7 @@ function EstadoFiscal() {
         <span className="w-32 text-slate-700">{textoPeriodoModelo(m.ejercicio, m.periodo)}</span>
         <span className="min-w-0 flex-1 basis-40 text-slate-600">{m.descripcion}</span>
         <span className={`text-xs ${vencido ? 'font-medium text-red-700' : 'text-slate-500'}`}>
-          {m.estado === 'presentado' ? (fueraApp ? 'Presentado fuera de la app' : 'Presentado') : m.estado === 'omitido' ? 'No se presenta' : `${vencido ? 'Venció' : 'Vence'} el ${fechaCorta(m.fechaVencimiento)}`}
+          {m.estado === 'presentado' ? (fueraApp ? 'Presentado fuera de la app' : 'Presentado') : m.estado === 'omitido' ? 'No se presenta' : `${vencido ? 'Venció' : 'Vence'} el ${fechaCorta(m.fechaVencimiento)}${domiciliacion ? ` (${domiciliacion})` : ''}`}
         </span>
         {puedeMarcar && (m.estado === 'vigente' || m.estado === 'expirado') && (
           <button
