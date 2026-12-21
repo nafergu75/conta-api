@@ -5,6 +5,7 @@ import { apiFetch, errorMessage } from '@/lib/api';
 import { Declaraciones } from '../components/Declaraciones';
 import { AsientoImpuestoSociedades } from '../components/AsientoImpuestoSociedades';
 import { AvisoEjercicioEnCurso } from '../components/AvisosModelo';
+import { AvisoLimitaciones200 } from '../components/AvisoLimitaciones200';
 import { useEjercicioAnual } from '../components/periodoModelo';
 import { importeParaEnviar } from '@/lib/moneda';
 import {
@@ -139,6 +140,7 @@ function Modelo200() {
     return (
       <div className="space-y-6">
         {cabecera}
+        <AvisoLimitaciones200 />
         <div className="rounded-lg border border-slate-200 bg-white p-4">
           <SelectorEjercicio ejercicio={ejercicio} anios={anios} onChange={setEjercicio} />
           <AvisoEjercicioEnCurso ejercicio={ejercicio} />
@@ -179,6 +181,7 @@ function Modelo200() {
   return (
     <div className="space-y-6">
       {cabecera}
+      <AvisoLimitaciones200 />
 
       <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
         <AvisoEjercicioEnCurso ejercicio={ejercicio} />
