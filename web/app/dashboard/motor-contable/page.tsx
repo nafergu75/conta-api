@@ -27,6 +27,8 @@ interface LineaAsiento {
 interface Asiento {
   id: string;
   numeroAsiento: string;
+  /** Nº correlativo del asiento en su ejercicio; null si no está contabilizado (MC-06). */
+  numeroOrden?: number | null;
   fecha: string;
   descripcion?: string;
   estado: string;
@@ -351,7 +353,10 @@ export default function MotorContablePage() {
             <table className="hidden w-full text-sm lg:table">
               <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-700">Asiento</th>
+                  <th className="px-4 py-3 text-right font-semibold text-slate-700" title="Número correlativo del asiento en el ejercicio (solo los contabilizados)">
+                    Nº
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-slate-700">Referencia</th>
                   <th className="px-4 py-3 text-left font-semibold text-slate-700">Fecha</th>
                   <th className="px-4 py-3 text-left font-semibold text-slate-700">Concepto</th>
                   <th className="px-4 py-3 text-right font-semibold text-slate-700">Debe</th>
@@ -370,6 +375,7 @@ export default function MotorContablePage() {
                   const fac = enlaceFactura(a);
                   return (
                     <tr key={a.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 text-right font-mono whitespace-nowrap text-slate-700">{a.numeroOrden ?? '—'}</td>
                       <td className="px-4 py-3 font-mono text-slate-700 break-all">{a.numeroAsiento}</td>
                       <td className="px-4 py-3 whitespace-nowrap text-slate-600">{fecha(a.fecha)}</td>
                       <td className="px-4 py-3 text-slate-700">
@@ -419,7 +425,10 @@ export default function MotorContablePage() {
                   <li key={a.id} className="space-y-2 p-4 text-sm">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-mono font-semibold text-slate-900 break-all">{a.numeroAsiento}</p>
+                        <p className="font-mono font-semibold text-slate-900 break-all">
+                          {a.numeroOrden != null && <span className="mr-2">Nº {a.numeroOrden}</span>}
+                          {a.numeroAsiento}
+                        </p>
                         <p className="text-slate-600">
                           {fecha(a.fecha)} · {ORIGEN[a.origen ?? ''] ?? a.origen}
                         </p>
