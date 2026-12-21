@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Landing page de Conta API - SaaS de automatizacion contable",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
