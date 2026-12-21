@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
 import { EVENTO_SESION, getUser, tieneAlgunPermiso, type SessionUser } from '@/lib/auth';
 import { parseImporte } from '@/lib/moneda';
+import { MONEDAS_AVISO, monedaParaEnviar } from '@/lib/monedaAviso';
 import { CuentaBancariaCard } from '../components/CuentaBancariaCard';
 import { Info, Plus } from '@phosphor-icons/react';
 
@@ -38,6 +39,8 @@ const FORMULARIO_VACIO = {
   subcuentaCodigo: '',
   saldoInicial: '',
   observaciones: '',
+  /** MC-11: '' = la de la contabilidad. Otra moneda no cambia la cuenta: el servidor avisa. */
+  moneda: '',
 };
 
 interface CuentaBancaria {
@@ -66,6 +69,8 @@ export default function CuentasPage() {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  /** MC-11: avisos del servidor al dar de alta la cuenta (p. ej., otra moneda). */
+  const [avisosAlta, setAvisosAlta] = useState<string[]>([]);
   // La sesion vive en localStorage: se lee tras montar (igual que el menu).
   const [user, setUser] = useState<SessionUser | null>(null);
 
@@ -115,6 +120,7 @@ export default function CuentasPage() {
     e.preventDefault();
     setError('');
     setSuccess('');
+    setAvisosAlta([]);
     setErrorFormulario('');
 
     // Comprobaciones aquí, con el aviso junto al campo (el navegador no bloquea el envío sin decir por qué).
@@ -141,9 +147,10 @@ export default function CuentasPage() {
         subcuentaCodigo: subcuenta,
         saldoInicial: saldo,
         observaciones: formData.observaciones || undefined,
+        ...monedaParaEnviar(formData.moneda),
       };
 
-      const creada = await apiFetch<{ subcuentaCodigo: string; reactivada?: boolean }>(companyPath('/treasury/bank-accounts'), {
+      const creada = await apiFetch<{ subcuentaCodigo: string; reactivada?: boolean; avisos?: string[] }>(companyPath('/treasury/bank-accounts'), {
         method: 'POST',
         body: JSON.stringify(payload),
       });
@@ -153,6 +160,7 @@ export default function CuentasPage() {
           ? `Esa cuenta ya estaba dada de alta pero desactivada: se ha vuelto a activar tal como estaba, con la subcuenta ${creada.subcuentaCodigo} y su saldo inicial.`
           : `Cuenta bancaria dada de alta con la subcuenta ${creada.subcuentaCodigo}.`,
       );
+      setAvisosAlta(creada.avisos ?? []);
       setFormData(FORMULARIO_VACIO);
       setPropuesta(null);
       setShowForm(false);
@@ -217,6 +225,14 @@ export default function CuentasPage() {
       {success && (
         <div role="status" className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
           {success}
+        </div>
+      )}
+
+      {avisosAlta.length > 0 && (
+        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          {avisosAlta.map((a) => (
+            <p key={a}>{a}</p>
+          ))}
         </div>
       )}
 
@@ -323,6 +339,27 @@ export default function CuentasPage() {
               {errorDe('saldoInicial')}
               <p id="cuenta-saldo-ayuda" className="mt-1 text-xs text-slate-500">
                 Escríbelo como siempre, por ejemplo 1.250,50. Vacío es 0.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="cuenta-moneda" className="block text-sm font-medium text-slate-700">Moneda de la cuenta</label>
+              <select
+                id="cuenta-moneda"
+                value={formData.moneda}
+                onChange={(e) => setFormData({ ...formData, moneda: e.target.value })}
+                aria-describedby="cuenta-moneda-ayuda"
+                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              >
+                <option value="">La de la contabilidad</option>
+                {MONEDAS_AVISO.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              <p id="cuenta-moneda-ayuda" className="mt-1 text-xs text-slate-500">
+                La app lleva las cuentas en la moneda de la contabilidad y no calcula diferencias de cambio. Si la cuenta es en otra moneda, indícala: se da de alta igual, con un aviso.
               </p>
             </div>
           </div>
