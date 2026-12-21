@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ApiError, apiFetch, companyPath, errorMessage } from './api';
+import { leerDifiereIvaImportacion } from './duaGasto';
 
 /**
  * Tipo de operacion de IVA de las facturas de venta (lo que devuelve
@@ -484,6 +485,33 @@ export function usePaisEmpresa(): string | null {
     };
   }, []);
   return pais;
+}
+
+/**
+ * Si la empresa activa difiere el IVA de importación (VFIS-N1), de /legal-config.
+ * Se vuelve a leer con EVENTO_DATOS_EMPRESA. null mientras carga o si falla:
+ * no se bloquea nada y el servidor sigue rechazando el DUA si toca.
+ */
+export function useDifiereIvaImportacion(): boolean | null {
+  const [difiere, setDifiere] = useState<boolean | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const leer = () =>
+      apiFetch<unknown>(companyPath('/legal-config'))
+        .then((cfg) => {
+          if (vivo) setDifiere(leerDifiereIvaImportacion(cfg));
+        })
+        .catch(() => {
+          if (vivo) setDifiere(null);
+        });
+    leer();
+    window.addEventListener(EVENTO_DATOS_EMPRESA, leer);
+    return () => {
+      vivo = false;
+      window.removeEventListener(EVENTO_DATOS_EMPRESA, leer);
+    };
+  }, []);
+  return difiere;
 }
 
 /** Pais de una empresa española con la regla del backend (esPaisEspana): vacio, ES o ESP. */

@@ -9,7 +9,8 @@ import { useCuentasLinea } from '@/lib/subcuentas';
 import { CuentaLinea } from '@/components/contabilidad/CuentaLinea';
 import { useAvisoPlanAnterior } from '@/components/contabilidad/AvisoPlanAnterior';
 import { formatoImporte, parseImporte } from '@/lib/moneda';
-import { conDevengoFuera, conNombreNumeroFiscal, nombreNumeroFiscal, numeroFiscalEnFrase, origenDePais, PAISES, pareceNifIvaUe, useEmpresaEspanola } from '@/lib/fiscal';
+import { conDevengoFuera, conNombreNumeroFiscal, nombreNumeroFiscal, numeroFiscalEnFrase, origenDePais, PAISES, pareceNifIvaUe, useDifiereIvaImportacion, useEmpresaEspanola } from '@/lib/fiscal';
+import { bloqueoDuaPorDiferimiento } from '@/lib/duaGasto';
 import { avisoProveedorExtranjero, rotuloIvaIntra, TIPOS_IVA_INTRA } from '@/lib/ivaIntraGasto';
 import {
   calcularTotales,
@@ -416,6 +417,13 @@ export default function FormFacturaGasto({
   // Al corregir una factura normal no se ofrece (no se puede convertir en DUA).
   const puedeDua = modo === 'editar' ? !!inicial?.importacionDua : !rect && modo !== 'lector' && !empresaExtranjera;
   const esDua = puedeDua && dua;
+  // VFIS-N1: con el diferimiento del IVA de importación la app no registra DUAs
+  // (aún no prepara la casilla [77] del 303). Se avisa antes de rellenarlo; el servidor da 422.
+  const bloqueoDua = bloqueoDuaPorDiferimiento(useDifiereIvaImportacion());
+  useEffect(() => {
+    // Alta: si se marcó antes de saberlo, se desmarca (al corregir un DUA la marca no cambia).
+    if (bloqueoDua && modo !== 'editar' && dua) setDua(false);
+  }, [bloqueoDua, modo, dua]);
   // Inversión del sujeto pasivo: empresa española y proveedor español o de fuera de la UE (los de la UE ya se autoliquidan).
   // En un abono manda la factura original, que el servidor hereda.
   const puedeIsp = !empresaExtranjera && origenDePais(paisProveedor) !== 'UE' && !pareceNifIvaUe(proveedor?.tipo === 'nuevo' ? proveedor.nifCif : '') && !rect && !esDua;
@@ -768,6 +776,7 @@ export default function FormFacturaGasto({
     if (proveedor.tipo === 'nuevo' && !proveedor.nifCif.trim()) return falta(`Escribe el ${numeroFiscalEnFrase(proveedor.pais)} del proveedor.`, 'proveedor.nifCif');
     if (!numero.trim()) return falta(esDua ? 'Escribe el número del DUA.' : 'Escribe el número que puso el proveedor en su factura.', 'numeroFacturaProveedor');
     if (!fechaEmision) return falta(esDua ? 'Falta la fecha de admisión del DUA.' : 'Falta la fecha de la factura.', 'fechaEmision');
+    if (esDua && bloqueoDua) return falta(bloqueoDua, 'importacionDua');
     const proveedorCuerpo =
       proveedor.tipo === 'existente'
         ? { id: proveedor.id }
@@ -960,7 +969,8 @@ export default function FormFacturaGasto({
                 type="checkbox"
                 checked={dua}
                 // Al corregir, un DUA sigue siendo DUA y una factura sigue siendo factura: se anula y se registra de nuevo.
-                disabled={modo === 'editar'}
+                // Con el diferimiento del IVA de importación no se puede marcar (VFIS-N1).
+                disabled={modo === 'editar' || (!!bloqueoDua && !dua)}
                 onChange={(e) => {
                   setDua(e.target.checked);
                   if (e.target.checked) {
@@ -973,10 +983,15 @@ export default function FormFacturaGasto({
               />
               Es un DUA de importación (IVA pagado en aduana)
             </label>
-            {esDua && (
+            {bloqueoDua && (
+              <p role="alert" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                {bloqueoDua} Lo puedes cambiar en Datos de la empresa.
+              </p>
+            )}
+            {esDua && !bloqueoDua && (
               <p className={ayuda}>
                 Registra aquí solo el IVA del DUA. La mercancía va en la factura del proveedor extranjero (IVA 0 %) y los honorarios del transitario en su factura. Si
-                tienes el diferimiento del IVA de importación, no uses esto: consúltalo con tu asesor.
+                tu empresa difiere el IVA de importación, márcalo en Datos de la empresa: estos DUAs los registra tu asesoría.
               </p>
             )}
             {modo === 'editar' && <p className={ayuda}>No se puede cambiar al corregir: para convertirlo, anúlalo y regístralo de nuevo.</p>}

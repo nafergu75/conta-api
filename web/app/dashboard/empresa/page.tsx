@@ -17,6 +17,7 @@ import { LogoEmpresa } from '../registro-mercantil/LogoEmpresa';
 import { EVENTO_DATOS_EMPRESA, PAISES_UE } from '@/lib/fiscal';
 import { NOMBRE_MONEDA } from '@/lib/moneda';
 import { CarmenAjustesEmpresa } from '@/components/carmen/CarmenAjustes';
+import { leerDifiereIvaImportacion } from '@/lib/duaGasto';
 
 /**
  * Datos de la empresa: los que salen en las facturas (emisor, contacto e
@@ -68,6 +69,9 @@ function DatosEmpresa() {
   const [errores, setErrores] = useState<ErroresEmpresa>({});
   // Moneda guardada que no admite el pais y que se corrige al guardar (ver la carga).
   const [monedaCorregida, setMonedaCorregida] = useState<string | null>(null);
+  // Diferimiento del IVA de importación (VFIS-N1): con él la app no registra DUAs.
+  const [difiereIva, setDifiereIva] = useState(false);
+  const [difiereIvaGuardado, setDifiereIvaGuardado] = useState(false);
 
   useEffect(() => {
     apiFetch<Record<string, unknown>>(companyPath('/legal-config'))
@@ -89,6 +93,8 @@ function DatosEmpresa() {
         setPendientes((cfg.pendientes as string[]) ?? []);
         setMonedaEditable(editable);
         setPaisGuardado(String(cfg.pais ?? 'ES'));
+        setDifiereIva(leerDifiereIvaImportacion(cfg));
+        setDifiereIvaGuardado(leerDifiereIvaImportacion(cfg));
       })
       .catch((e) => setMensaje({ ok: false, texto: errorMessage(e) }))
       .finally(() => setCargando(false));
@@ -139,7 +145,7 @@ function DatosEmpresa() {
         monedaCuentaEditable?: boolean;
         claveActividad?: string | null;
         epigrafeIae?: string | null;
-      }>(monedaEditable ? datos : { ...datos, monedaCuenta: undefined });
+      }>({ ...(monedaEditable ? datos : { ...datos, monedaCuenta: undefined }), difiereIvaImportacion: difiereIva });
       if (cfg.monedaCuenta) setDatos((d) => ({ ...d, monedaCuenta: cfg.monedaCuenta as string }));
       // La clave y el epígrafe se guardan normalizados (a03 -> A03, 615.1 -> 6151): se enseña lo guardado.
       setDatos((d) => ({
@@ -151,8 +157,9 @@ function DatosEmpresa() {
       setMonedaCorregida(null);
       setPendientes(cfg.pendientes ?? []);
       setPaisGuardado(datos.pais);
-      // El menu oculta o enseña lo fiscal y las nominas segun el pais.
-      if (datos.pais !== paisGuardado) window.dispatchEvent(new Event(EVENTO_DATOS_EMPRESA));
+      // El menu oculta o enseña lo fiscal y las nominas segun el pais; Compras, los DUAs segun el diferimiento.
+      if (datos.pais !== paisGuardado || difiereIva !== difiereIvaGuardado) window.dispatchEvent(new Event(EVENTO_DATOS_EMPRESA));
+      setDifiereIvaGuardado(difiereIva);
       if (cfg.completo) {
         setMensaje({ ok: true, texto: 'Datos guardados. Ya salen en tus facturas.' });
         if (primera) router.push('/dashboard');
@@ -231,6 +238,24 @@ function DatosEmpresa() {
             La contabilidad estaba en {monedaCorregida}, que no corresponde a este país. Como aún no hay facturas ni asientos, al guardar pasará a{' '}
             {datos.monedaCuenta}.
           </p>
+        )}
+        {espana && (
+          <div className="text-sm">
+            <label className="inline-flex items-center gap-2 text-slate-700">
+              <input
+                id="difiereIvaImportacion"
+                type="checkbox"
+                checked={difiereIva}
+                onChange={(e) => setDifiereIva(e.target.checked)}
+                disabled={off}
+              />
+              La empresa difiere el IVA de importación
+            </label>
+            <p className="mt-1 text-xs text-slate-500">
+              Márcalo si pagas el IVA de los DUA en tu declaración de IVA (modelo 303) y no en la aduana. La app aún no prepara esa parte del 303, así que con
+              esta opción no deja registrar DUAs: los lleva tu asesoría.
+            </p>
+          </div>
         )}
         {!espana && (
           <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
