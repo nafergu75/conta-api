@@ -25,6 +25,7 @@ import { refrescarAniosEmpresa } from '@/lib/useAniosEmpresa';
 import { diasEntre } from '@/lib/aeatCalendar';
 import { errorTamanoSubida } from '@/lib/limiteSubida';
 import { DatosMemoria } from './DatosMemoria';
+import { TEXTO_CONFIRMAR_FORZAR, puedeForzarLista } from '@/lib/cuentasAnuales';
 
 /**
  * Registro Mercantil: legalizacion de libros (4 meses desde el cierre) y
@@ -106,6 +107,10 @@ interface Cuentas {
   /** Lo que se guardo al generar (bloqueos, avisos y XBRL desde ARI-05). */
   dataJson?: {
     bloqueos?: string[];
+    /** Los que el administrador no puede saltarse (todos menos la memoria). */
+    bloqueosNoForzables?: string[];
+    /** Marcada como lista por el administrador con la memoria incompleta. */
+    forzadaLista?: { userId: string; fecha: string };
     avisos?: string[];
     avisosXbrl?: string[];
     xbrl?: string | null;
@@ -211,11 +216,14 @@ function Plazo({ titulo, fechaLimite, hecho }: { titulo: string; fechaLimite: st
 type Dialogo =
   | { tipo: 'presentarCuentas'; cuentas: Cuentas }
   | { tipo: 'resolucion'; cuentas: Cuentas }
+  | { tipo: 'forzarLista'; cuentas: Cuentas }
   | { tipo: 'presentarExpediente'; expediente: Expediente }
   | { tipo: 'diligencia'; expediente: Expediente };
 
 export default function RegistroMercantilPage() {
   const puedeEditar = tieneAlgunPermiso(getUser(), ['contabilidad:write']);
+  // Solo el administrador de la empresa marca como lista un borrador con la memoria incompleta (ARI-05).
+  const esAdmin = tieneAlgunPermiso(getUser(), ['admin:empresa']);
 
   const [ejercicios, setEjercicios] = useState<Ejercicio[]>([]);
   const [fyId, setFyId] = useState('');
@@ -660,6 +668,11 @@ export default function RegistroMercantilPage() {
                               </ul>
                             </details>
                           )}
+                          {c.dataJson?.forzadaLista && (
+                            <p className="mt-1 max-w-xs text-xs text-amber-700">
+                              Marcada como lista por el administrador el {fecha(c.dataJson.forzadaLista.fecha)}, con la memoria sin comprobar.
+                            </p>
+                          )}
                           {/* Versiones generadas antes de las comprobaciones (sin bloqueos guardados). */}
                           {c.status === 'READY' &&
                             c.dataJson?.estados &&
@@ -696,6 +709,11 @@ export default function RegistroMercantilPage() {
                             {puedeEditar && c.isLatestVersion && (c.status === 'READY' || c.status === 'DEFECTOS') && (
                               <button onClick={() => setDialogo({ tipo: 'presentarCuentas', cuentas: c })} className="font-medium text-slate-700 hover:text-slate-900">
                                 {c.status === 'DEFECTOS' ? 'Anotar subsanación' : 'Anotar presentación'}
+                              </button>
+                            )}
+                            {puedeForzarLista(c, esAdmin) && (
+                              <button onClick={() => setDialogo({ tipo: 'forzarLista', cuentas: c })} className="font-medium text-slate-700 hover:text-slate-900">
+                                Marcar como lista
                               </button>
                             )}
                             {puedeEditar && c.status === 'FILED' && (
@@ -765,10 +783,12 @@ function DialogoRegistro({
   const [resolucion, setResolucion] = useState('APROBADO');
   const [archivo, setArchivo] = useState<File | null>(null);
   const [falta, setFalta] = useState('');
+  const [asumo, setAsumo] = useState(false);
 
   const titulo = {
     presentarCuentas: 'Anotar presentación de las cuentas',
     resolucion: 'Anotar resolución del Registro',
+    forzarLista: 'Marcar las cuentas como listas para presentar',
     presentarExpediente: 'Anotar presentación del expediente',
     diligencia: 'Subir diligencia de legalización',
   }[dialogo.tipo];
@@ -790,6 +810,12 @@ function DialogoRegistro({
       onEnviar(
         () => apiFetch(`/annual-accounts/${dialogo.cuentas.id}/resolution`, { method: 'POST', body: JSON.stringify({ status: resolucion }) }),
         'Resolución anotada.',
+      );
+    } else if (dialogo.tipo === 'forzarLista') {
+      if (!asumo) return setFalta('Marca la casilla para confirmar que asumes la revisión de la memoria.');
+      onEnviar(
+        () => apiFetch(`/annual-accounts/${dialogo.cuentas.id}/forzar-lista`, { method: 'POST', body: JSON.stringify({ confirmo: true }) }),
+        `Versión v${dialogo.cuentas.version} marcada como lista para presentar.`,
       );
     } else if (dialogo.tipo === 'presentarExpediente') {
       if (!entrada.trim()) return setFalta('Escribe el número de entrada del justificante.');
@@ -862,6 +888,26 @@ function DialogoRegistro({
           </fieldset>
         )}
 
+        {dialogo.tipo === 'forzarLista' && (
+          <div className="space-y-3 text-sm">
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">{TEXTO_CONFIRMAR_FORZAR}</p>
+            {(dialogo.cuentas.dataJson?.bloqueos ?? []).length > 0 && (
+              <div>
+                <p className="text-slate-600">Lo que la aplicación ve pendiente:</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-600">
+                  {(dialogo.cuentas.dataJson?.bloqueos ?? []).map((b, i) => (
+                    <li key={i}>{b}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <label className="flex items-start gap-3 rounded-lg border border-slate-200 p-3">
+              <input type="checkbox" checked={asumo} onChange={(e) => setAsumo(e.target.checked)} className="mt-0.5" />
+              <span className="text-slate-800">He revisado la memoria y asumo que está completa.</span>
+            </label>
+          </div>
+        )}
+
         {dialogo.tipo === 'diligencia' && (
           <div>
             <label htmlFor="d-archivo" className="block text-sm font-medium text-slate-700">PDF de la diligencia</label>
@@ -877,7 +923,7 @@ function DialogoRegistro({
             Cancelar
           </button>
           <button type="submit" disabled={ocupado} className="flex-1 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
-            {ocupado ? 'Guardando...' : 'Guardar'}
+            {ocupado ? 'Guardando...' : dialogo.tipo === 'forzarLista' ? 'Marcar como lista' : 'Guardar'}
           </button>
         </div>
       </form>

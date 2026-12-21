@@ -1,0 +1,30 @@
+/**
+ * ARI-05: cuándo el administrador puede marcar como «Lista para presentar» una
+ * versión de las cuentas anuales que la app dejó en borrador. Solo si lo único
+ * que falta es la memoria: el ejercicio cerrado, el balance que cuadra y el NIF
+ * no se saltan (el servidor responde 409 igualmente).
+ */
+export interface DatosCuentasForzar {
+  status: string;
+  isLatestVersion: boolean;
+  dataJson?: { bloqueos?: string[]; bloqueosNoForzables?: string[] } | null;
+}
+
+/** Texto del diálogo de confirmación: lo que asume quien la marca. */
+export const TEXTO_CONFIRMAR_FORZAR =
+  'La aplicación no comprueba que la memoria esté completa. Si la marcas como lista, ' +
+  'confirmas que has revisado tú la memoria y que asumes que es correcta. ' +
+  'Quedará anotado quién lo ha hecho y cuándo.';
+
+/** Bloqueos que impiden marcarla como lista (versiones antiguas: todo lo que no sea la memoria). */
+export function bloqueosNoForzables(c: DatosCuentasForzar): string[] {
+  const d = c.dataJson ?? {};
+  return d.bloqueosNoForzables ?? (d.bloqueos ?? []).filter((b) => !b.startsWith('La memoria tiene'));
+}
+
+/** ¿Se ofrece el botón «Marcar como lista»? Solo al administrador y en la última versión en borrador. */
+export function puedeForzarLista(c: DatosCuentasForzar, esAdmin: boolean): boolean {
+  if (!esAdmin || !c.isLatestVersion || c.status !== 'DRAFT') return false;
+  if (!(c.dataJson?.bloqueos ?? []).length) return false;
+  return bloqueosNoForzables(c).length === 0;
+}
