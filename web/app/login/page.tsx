@@ -17,7 +17,8 @@ const DEMO_MODE =
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('demo@empresa.com');
+  // El correo de la demo solo se precarga en modo demo (AUT-08): en produccion el campo va vacio.
+  const [email, setEmail] = useState(DEMO_MODE ? 'demo@empresa.com' : '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
