@@ -8,6 +8,7 @@ import FormFacturaGasto, { type FormInicial } from '@/components/compras/FormFac
 import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { esTipoGasto, type GastoDetalle } from '@/lib/compras';
+import { cuotaDuaAlCorregir } from '@/lib/duaGasto';
 import { estadoDesdeFicha, guardarAvisosGasto } from '@/lib/rectificativasGasto';
 
 /**
@@ -43,11 +44,12 @@ function inicialDe(g: GastoDetalle): FormInicial {
     })),
     observaciones: g.observaciones ?? '',
     ...(rectificativa ? { rectificativa } : {}),
-    // DUA de importación: se abre como DUA (la marca no se puede cambiar al corregir), con su base y su cuota.
+    // DUA de importación: se abre como DUA (la marca no se puede cambiar al corregir), con su base y su
+    // cuota (vacía si es base × tipo, para que se recalcule al cambiar la base).
     ...(g.importacionDua
       ? {
           importacionDua: true,
-          lineasDua: g.lineas.map((l) => ({ descripcion: l.descripcion, baseImportacion: l.baseImportacion ?? 0, tipoIva: l.tipoIva, cuota: l.ivaImporte })),
+          lineasDua: g.lineas.map((l) => ({ descripcion: l.descripcion, baseImportacion: l.baseImportacion ?? 0, tipoIva: l.tipoIva, cuota: cuotaDuaAlCorregir(l) })),
         }
       : {}),
   };

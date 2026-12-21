@@ -208,7 +208,8 @@ export default function GastoDetailPage() {
             >
               <Prohibit size={16} /> Anular
             </button>
-            {gasto.estado !== 'DRAFT' && !gasto.esRectificativa && (
+            {/* Un DUA no admite abonos (el servidor da 409): se anula y se registra de nuevo. */}
+            {gasto.estado !== 'DRAFT' && !gasto.esRectificativa && !gasto.importacionDua && (
               <Link
                 href={`/dashboard/compras/nueva?tipo=rectificativa&original=${encodeURIComponent(gasto.id)}`}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
