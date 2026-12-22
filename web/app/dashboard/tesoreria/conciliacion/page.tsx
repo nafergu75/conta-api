@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { ANIO_GESTORIA, partidasApi, type PartidaVista } from '@/lib/arranque';
 import { TablaMovimientos } from '../components/TablaMovimientos';
@@ -150,10 +151,10 @@ function ConciliacionPageInner() {
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center">
           <p className="text-sm text-amber-900">
             No hay cuentas bancarias. Debes crear una cuenta en la sección de
-            <a href="/dashboard/tesoreria/cuentas" className="font-medium underline">
+            <Link href="/dashboard/tesoreria/cuentas" className="font-medium underline">
               {' '}
               Cuentas Bancarias
-            </a>
+            </Link>
             .
           </p>
         </div>

@@ -9,7 +9,8 @@ const ENFOCABLES =
  * Mientras `activo`, el tabulador no sale de `ref` (ventana modal) y Esc llama
  * a `alEscape`. Devolver el foco al cerrar es cosa de quien abre.
  */
-export function useAtraparFoco(ref: React.RefObject<HTMLElement>, activo: boolean, alEscape: () => void): void {
+// React 19: useRef(null) da RefObject<T | null>; el null ya se comprueba abajo.
+export function useAtraparFoco(ref: React.RefObject<HTMLElement | null>, activo: boolean, alEscape: () => void): void {
   useEffect(() => {
     if (!activo) return;
     const alPulsar = (e: KeyboardEvent) => {
