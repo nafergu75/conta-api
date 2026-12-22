@@ -216,9 +216,9 @@ export default function BloqueRectificativaVenta({
               </label>
               <label className={opcion(e.que === 'periodo')}>
                 <input type="radio" name="rv-que" checked={e.que === 'periodo'} onChange={() => elegirQue('periodo')} className="mt-0.5" />
-                <span>
-                  <span className="font-medium">Un periodo</span>
-                  <span className="block text-xs text-slate-500">Rappel o descuento sobre lo vendido entre dos fechas.</span>
+                <span className="font-medium">
+                  Un periodo
+                  <span className="font-normal block text-xs text-slate-500">Rappel o descuento sobre lo vendido entre dos fechas.</span>
                 </span>
               </label>
             </div>
@@ -414,9 +414,9 @@ export default function BloqueRectificativaVenta({
               <div className="grid grid-cols-1 gap-2">
                 <label className={opcion(e.forma === 'I')}>
                   <input id="rv-forma-I" type="radio" name="rv-forma" checked={e.forma === 'I'} onChange={() => cambiar({ forma: 'I' })} className="mt-0.5" />
-                  <span>
-                    <span className="font-medium">Por diferencias</span>
-                    <span className="block text-xs text-slate-500">Solo lo que cambia: lo devuelto o descontado, en negativo.</span>
+                  <span className="font-medium">
+                    Por diferencias
+                    <span className="font-normal block text-xs text-slate-500">Solo lo que cambia: lo devuelto o descontado, en negativo.</span>
                   </span>
                 </label>
                 <label className={opcion(e.forma === 'S', !sustituible)}>
@@ -429,9 +429,9 @@ export default function BloqueRectificativaVenta({
                     aria-describedby={!sustituible && porqueNoSustituir ? 'rv-forma-porque' : undefined}
                     className="mt-0.5"
                   />
-                  <span>
-                    <span className="font-medium">Por sustitución</span>
-                    <span className="block text-xs text-slate-500">La factura corregida entera, en positivo. Se registra la diferencia con la original.</span>
+                  <span className="font-medium">
+                    Por sustitución
+                    <span className="font-normal block text-xs text-slate-500">La factura corregida entera, en positivo. Se registra la diferencia con la original.</span>
                   </span>
                 </label>
               </div>

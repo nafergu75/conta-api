@@ -655,16 +655,16 @@ export default function RectificativaVentaLector({ rv, ingreso, clienteLeidoId, 
             <div className="mt-3 grid grid-cols-1 gap-2">
               <label className={opcion(seleccion === 'resta')}>
                 <input type="radio" name="rvl-signo" className="mt-0.5" checked={seleccion === 'resta'} disabled={disabled} onChange={() => cambiar({ signo: 'resta', rect: { ...r, forma: 'I' } })} />
-                <span>
-                  <span className="font-medium">Restan: es un abono</span>
-                  <span className="block text-xs text-slate-500">Se registra en negativo, por {euros(-sinSigno)}.</span>
+                <span className="font-medium">
+                  Restan: es un abono
+                  <span className="font-normal block text-xs text-slate-500">Se registra en negativo, por {euros(-sinSigno)}.</span>
                 </span>
               </label>
               <label className={opcion(seleccion === 'suma')}>
                 <input type="radio" name="rvl-signo" className="mt-0.5" checked={seleccion === 'suma'} disabled={disabled} onChange={() => cambiar({ signo: 'suma', rect: { ...r, forma: 'I' } })} />
-                <span>
-                  <span className="font-medium">Suman: sube el importe</span>
-                  <span className="block text-xs text-slate-500">Se registra en positivo, por {euros(sinSigno)}: el cliente te debe más.</span>
+                <span className="font-medium">
+                  Suman: sube el importe
+                  <span className="font-normal block text-xs text-slate-500">Se registra en positivo, por {euros(sinSigno)}: el cliente te debe más.</span>
                 </span>
               </label>
               <label className={opcion(seleccion === 'S', !rv.sustituible)}>
@@ -677,9 +677,9 @@ export default function RectificativaVentaLector({ rv, ingreso, clienteLeidoId, 
                   onChange={() => cambiar({ rect: { ...r, forma: 'S' } })}
                   aria-describedby={!rv.sustituible ? 'rvl-signo-porque' : undefined}
                 />
-                <span>
-                  <span className="font-medium">Es la factura corregida entera (por sustitución)</span>
-                  <span className="block text-xs text-slate-500">Sustituye a la original. Se registra solo la diferencia entre las dos.</span>
+                <span className="font-medium">
+                  Es la factura corregida entera (por sustitución)
+                  <span className="font-normal block text-xs text-slate-500">Sustituye a la original. Se registra solo la diferencia entre las dos.</span>
                 </span>
               </label>
             </div>

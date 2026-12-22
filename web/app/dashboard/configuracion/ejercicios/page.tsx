@@ -474,9 +474,9 @@ export default function EjerciciosPage() {
                   onChange={(e) => cambiarCuadre(e.target.checked)}
                   className="mt-1 h-4 w-4 accent-emerald-600"
                 />
-                <span className="text-sm">
-                  <span className="font-medium text-slate-900">Exigir que cuadren los bancos</span>
-                  <span className="block text-slate-600">
+                <span className="text-sm font-medium text-slate-900">
+                  Exigir que cuadren los bancos
+                  <span className="font-normal block text-slate-600">
                     El cierre no se deja hacer si el saldo de alguna cuenta bancaria no coincide con su cuenta 572 de la contabilidad.
                   </span>
                 </span>

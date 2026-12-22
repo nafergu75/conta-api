@@ -337,9 +337,9 @@ export default function ImpuestosPage() {
                         disabled={off || bloqueado}
                         className="mt-1 h-4 w-4 accent-emerald-600"
                       />
-                      <span className="text-sm">
-                        <span className="font-medium text-slate-900">{titulo}</span>
-                        <span className="block text-slate-600">{ayuda}</span>
+                      <span className="text-sm font-medium text-slate-900">
+                        {titulo}
+                        <span className="font-normal block text-slate-600">{ayuda}</span>
                       </span>
                     </label>
                   );
@@ -588,9 +588,9 @@ function Casilla({
   return (
     <label className="flex items-start gap-3">
       <input type="checkbox" checked={marcada} onChange={(e) => onCambio(e.target.checked)} disabled={disabled} className="mt-1 h-4 w-4 accent-emerald-600" />
-      <span className="text-sm">
-        <span className="font-medium text-slate-900">{titulo}</span>
-        <span className="block text-slate-600">{ayuda}</span>
+      <span className="text-sm font-medium text-slate-900">
+        {titulo}
+        <span className="font-normal block text-slate-600">{ayuda}</span>
       </span>
     </label>
   );

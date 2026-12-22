@@ -120,16 +120,16 @@ export default function NuevaFacturaGastoPage() {
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <label className={opcion(que === 'factura')}>
                   <input type="radio" name="nueva-que" checked={que === 'factura'} onChange={() => elegir('factura')} className="mt-0.5 accent-emerald-600" />
-                  <span>
-                    <span className="font-medium">Factura</span>
-                    <span className="block text-xs text-slate-500">Una compra o un gasto del proveedor.</span>
+                  <span className="font-medium">
+                    Factura
+                    <span className="font-normal block text-xs text-slate-500">Una compra o un gasto del proveedor.</span>
                   </span>
                 </label>
                 <label className={opcion(abono)}>
                   <input type="radio" name="nueva-que" checked={abono} onChange={() => elegir('rectificativa')} className="mt-0.5 accent-emerald-600" />
-                  <span>
-                    <span className="font-medium">Abono o rectificativa</span>
-                    <span className="block text-xs text-slate-500">El proveedor corrige una factura: una devolución, un descuento, un rappel, un error de IVA…</span>
+                  <span className="font-medium">
+                    Abono o rectificativa
+                    <span className="font-normal block text-xs text-slate-500">El proveedor corrige una factura: una devolución, un descuento, un rappel, un error de IVA…</span>
                   </span>
                 </label>
               </div>

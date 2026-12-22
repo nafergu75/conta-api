@@ -981,9 +981,9 @@ function DialogoRegistro({
             ].map(([valor, label, ayuda]) => (
               <label key={valor} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm">
                 <input type="radio" name="resolucion" value={valor} checked={resolucion === valor} onChange={() => setResolucion(valor)} className="mt-0.5" />
-                <span>
-                  <span className="font-medium text-slate-800">{label}</span>
-                  <span className="block text-slate-500">{ayuda}</span>
+                <span className="font-medium text-slate-800">
+                  {label}
+                  <span className="font-normal block text-slate-500">{ayuda}</span>
                 </span>
               </label>
             ))}

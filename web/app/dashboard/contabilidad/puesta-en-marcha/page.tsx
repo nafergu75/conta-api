@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle, Trash, XCircle } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/dashboard/components/Tooltip';
@@ -76,10 +76,10 @@ const CAMPOS_DIARIO: Array<[string, string]> = [
 ];
 
 /** Desplegable de años (el texto de la primera opción vacía, si la hay). */
-function SelectAnio({ valor, anios, onChange, vacio }: { valor: number | ''; anios: number[]; onChange: (a: number | '') => void; vacio?: string }) {
+function SelectAnio({ id, valor, anios, onChange, vacio }: { id?: string; valor: number | ''; anios: number[]; onChange: (a: number | '') => void; vacio?: string }) {
   const lista = valor === '' || anios.includes(valor) ? anios : [...anios, valor].sort((a, b) => b - a);
   return (
-    <select className={campo} value={valor === '' ? '' : String(valor)} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : '')}>
+    <select id={id} className={campo} value={valor === '' ? '' : String(valor)} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : '')}>
       {vacio !== undefined && <option value="">{vacio}</option>}
       {lista.map((a) => (
         <option key={a} value={a}>
@@ -452,6 +452,7 @@ interface VistaApertura {
 }
 
 function ImportarApertura({ onHecho }: { onHecho: (t: string) => void }) {
+  const idEjercicio = useId();
   // Apertura: del año pasado al siguiente (hora de España); por defecto, el actual.
   const anioActual = anioEspana();
   const [ejercicio, setEjercicio] = useState(anioActual);
@@ -480,9 +481,9 @@ function ImportarApertura({ onHecho }: { onHecho: (t: string) => void }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block text-sm font-medium text-slate-700">
+        <label htmlFor={idEjercicio} className="block text-sm font-medium text-slate-700">
           Ejercicio que se abre
-          <SelectAnio valor={ejercicio} anios={[anioActual + 1, anioActual, anioActual - 1]} onChange={(a) => setEjercicio(a === '' ? anioActual : a)} />
+          <SelectAnio id={idEjercicio} valor={ejercicio} anios={[anioActual + 1, anioActual, anioActual - 1]} onChange={(a) => setEjercicio(a === '' ? anioActual : a)} />
         </label>
         <label className="block text-sm font-medium text-slate-700">
           Fecha del asiento
@@ -589,6 +590,7 @@ interface VistaDiario {
 }
 
 function ImportarDiario({ onHecho }: { onHecho: (t: string) => void }) {
+  const idEjercicio = useId();
   // Diario: de los años de la empresa al actual; vacío, el que traiga el fichero.
   const aniosEmpresa = useAniosEmpresa();
   const [ejercicio, setEjercicio] = useState<number | ''>('');
@@ -615,9 +617,9 @@ function ImportarDiario({ onHecho }: { onHecho: (t: string) => void }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block text-sm font-medium text-slate-700">
+        <label htmlFor={idEjercicio} className="block text-sm font-medium text-slate-700">
           Ejercicio
-          <SelectAnio valor={ejercicio} anios={aniosEmpresa.anios([], 0)} onChange={setEjercicio} vacio="El del fichero" />
+          <SelectAnio id={idEjercicio} valor={ejercicio} anios={aniosEmpresa.anios([], 0)} onChange={setEjercicio} vacio="El del fichero" />
         </label>
         <label className="block text-sm font-medium text-slate-700">
           Agrupar apuntes en asientos
@@ -735,6 +737,7 @@ interface VistaComparativo {
 }
 
 function ImportarComparativo({ onHecho }: { onHecho: (t: string) => void }) {
+  const idEjercicio = useId();
   // Comparativo: un año ya terminado (hasta el pasado); por defecto, el pasado.
   const anioActual = anioEspana();
   const aniosEmpresa = useAniosEmpresa();
@@ -760,9 +763,9 @@ function ImportarComparativo({ onHecho }: { onHecho: (t: string) => void }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block text-sm font-medium text-slate-700">
+        <label htmlFor={idEjercicio} className="block text-sm font-medium text-slate-700">
           Ejercicio
-          <SelectAnio valor={ejercicio} anios={aniosComparativo} onChange={(a) => setEjercicio(a === '' ? anioActual - 1 : a)} />
+          <SelectAnio id={idEjercicio} valor={ejercicio} anios={aniosComparativo} onChange={(a) => setEjercicio(a === '' ? anioActual - 1 : a)} />
         </label>
         <label className="block text-sm font-medium text-slate-700">
           El fichero contiene

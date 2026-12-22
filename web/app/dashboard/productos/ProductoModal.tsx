@@ -331,9 +331,9 @@ export function ProductoModal({
                   className="mt-1 h-4 w-4 accent-blue-600"
                   aria-describedby="p-ieepnr-ayuda"
                 />
-                <span className="text-sm">
-                  <span className="font-medium text-slate-900">Lleva IEEPNR</span>
-                  <span id="p-ieepnr-ayuda" className="block text-slate-600">
+                <span className="text-sm font-medium text-slate-900">
+                  Lleva IEEPNR
+                  <span id="p-ieepnr-ayuda" className="font-normal block text-slate-600">
                     {f.llevaIeepnr && !f.kgPlasticoUnidad.trim()
                       ? 'Escribe los kg por unidad para que se propongan en la factura.'
                       : 'Se proponen sus kg de plástico en la factura (uds × kg por unidad).'}

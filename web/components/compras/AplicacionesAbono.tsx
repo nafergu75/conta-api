@@ -271,9 +271,9 @@ function ModalAplicar({ gasto, onCerrar, onHecho }: { gasto: GastoDetalle; onCer
               {facturas.map((f) => (
                 <label key={f.id} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${destino === f.id ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50'}`}>
                   <input type="radio" name="aplicar-destino" checked={destino === f.id} onChange={() => { setDestino(f.id); setImporte(null); }} className="mt-0.5 accent-emerald-600" />
-                  <span className="min-w-0">
-                    <span className="font-medium text-slate-900">{f.numeroFacturaProveedor ?? f.numeroCompleto}</span>
-                    <span className="block text-xs text-slate-500">
+                  <span className="min-w-0 font-medium text-slate-900">
+                    {f.numeroFacturaProveedor ?? f.numeroCompleto}
+                    <span className="font-normal block text-xs text-slate-500">
                       {fechaCorta(f.fechaEmision)} · registro {f.numeroCompleto} · pendiente {fmt(f.importePendiente)}
                     </span>
                   </span>
@@ -281,9 +281,9 @@ function ModalAplicar({ gasto, onCerrar, onHecho }: { gasto: GastoDetalle; onCer
               ))}
               <label className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${destino === 'FUERA' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50'}`}>
                 <input type="radio" name="aplicar-destino" checked={destino === 'FUERA'} onChange={() => { setDestino('FUERA'); setImporte(null); }} className="mt-0.5 accent-emerald-600" />
-                <span>
-                  <span className="font-medium text-slate-900">Una factura de fuera de la app</span>
-                  <span className="block text-xs text-slate-500">Por ejemplo, una de 2026 que llevaste fuera y que le pagaste con el abono ya restado.</span>
+                <span className="font-medium text-slate-900">
+                  Una factura de fuera de la app
+                  <span className="font-normal block text-xs text-slate-500">Por ejemplo, una de 2026 que llevaste fuera y que le pagaste con el abono ya restado.</span>
                 </span>
               </label>
             </>
