@@ -1272,7 +1272,7 @@ function ModalNuevoUsuario({
               value={rol}
               onChange={(e) => cambiarPerfil(e.target.value)}
               disabled={!companyId}
-              aria-describedby={companyId ? 'usuario-rol-resumen' : undefined}
+              aria-describedby={companyId ? 'usuario-rol-resumen' : 'usuario-rol-ayuda'}
               className={CLASE_INPUT}
             >
               {ROLES_EMPRESA.map((r) => (
@@ -1281,6 +1281,12 @@ function ModalNuevoUsuario({
                 </option>
               ))}
             </select>
+            {!companyId && (
+              <p id="usuario-rol-ayuda" className="text-xs text-slate-500">
+                Elige antes una empresa: el perfil es su papel en esa empresa. Para que administre toda la app, créalo sin empresa
+                y después pulsa «Dar modo administrador» en su ficha.
+              </p>
+            )}
           </div>
         </div>
 
