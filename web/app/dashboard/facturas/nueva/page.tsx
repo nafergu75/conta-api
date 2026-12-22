@@ -27,6 +27,7 @@ import { useCuentasLinea } from '@/lib/subcuentas';
 import { CuentaLinea } from '@/components/contabilidad/CuentaLinea';
 import { hoyEspana, LIMITE_SIMPLIFICADA, useRedSeguridad } from '@/lib/verifactu';
 import { avisosParaLaFicha, simplificadaPasaDe400 } from '@/lib/simplificada';
+import { AVISO_SIN_RECARGO_EQUIVALENCIA, avisarSinRecargo } from '@/lib/recargoEquivalencia';
 import AvisoRedSeguridad from '@/components/verifactu/AvisoRedSeguridad';
 import AvisoEmpresaPruebas from '@/components/verifactu/AvisoEmpresaPruebas';
 import AvisoEnviosVerifactu from '@/components/verifactu/AvisoEnviosVerifactu';
@@ -657,6 +658,8 @@ function FormularioFactura() {
   const sinCuota = !espanola || (regla ? !regla.llevaCuota : false);
   const sinRetencion = !espanola || (regla ? !regla.admiteRetencion : false);
   const clienteElegido = clientes.find((c) => c.id === clienteId);
+  // F5-07: la app no factura el recargo de equivalencia; aviso (no bloquea) si el cliente podría estar en él.
+  const avisoSinRecargo = avisarSinRecargo({ espanola, esRect, cliente: clienteElegido });
 
   // Rectificativa: motivos y series, los datos de cada original de la app y lo que se hereda de la primera.
   const { opciones, error: errorOpciones, anterior, recargar: recargarOpciones } = useOpcionesRectificativa(esRect);
@@ -2226,6 +2229,11 @@ function FormularioFactura() {
               {clientes.length === 0 && (
                 <p className="mt-1 text-xs text-slate-500">
                   No hay clientes. <Link href="/dashboard/clientes" className="text-blue-700 underline">Da de alta uno</Link> antes de facturar.
+                </p>
+              )}
+              {avisoSinRecargo && (
+                <p role="note" className="mt-1 text-xs text-amber-800">
+                  {AVISO_SIN_RECARGO_EQUIVALENCIA}
                 </p>
               )}
             </>
