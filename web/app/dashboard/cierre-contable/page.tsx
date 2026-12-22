@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getToken, clearSession, getCompanyId } from '@/lib/auth';
-import { API_BASE } from '@/lib/api';
+import { getToken, getCompanyId } from '@/lib/auth';
+import { apiFetch, apiFetchRaw } from '@/lib/api';
 import { CheckCircle, XCircle, Clock, Lock, Upload } from '@phosphor-icons/react';
 
 interface Cierre {
@@ -24,15 +24,18 @@ interface ArchivosCierre {
   tamaño: number;
 }
 
-// Antes apuntaba a http://localhost:3000 y en produccion fallaba siempre.
-const API = API_BASE;
-
 const ESTADO_CONFIG = {
   ABIERTO: { color: 'bg-green-50 text-green-700', icon: CheckCircle, label: 'Ejercicio Abierto' },
   PENDIENTE: { color: 'bg-yellow-50 text-yellow-700', icon: Clock, label: 'Cierre Pendiente' },
   CERRADO: { color: 'bg-slate-50 text-slate-700', icon: Lock, label: 'Ejercicio Cerrado' },
   AUDITADO: { color: 'bg-blue-50 text-blue-700', icon: CheckCircle, label: 'Auditado' },
 };
+
+// El listado viene en { data: { cierres, cantidad } }; apiFetch ya quita el sobre.
+async function leerCierres(companyId: string): Promise<Cierre[]> {
+  const data = await apiFetch<{ cierres?: Cierre[] }>(`/companies/${companyId}/accounting/closures`);
+  return data?.cierres || [];
+}
 
 export default function CierrePage() {
   const router = useRouter();
@@ -51,28 +54,16 @@ export default function CierrePage() {
   });
 
   useEffect(() => {
-    const loadCierres = async () => {
-      const token = getToken();
-      if (!token) {
-        router.replace('/login');
-        return;
-      }
+    // Sin sesion, al login (apiFetch tambien lleva al login con un 401).
+    if (!getToken()) {
+      router.replace('/login');
+      return;
+    }
 
+    const loadCierres = async () => {
       try {
         setLoading(true);
-        const res = await fetch(`${API}/companies/${companyId}/accounting/closures`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (res.status === 401) {
-          clearSession();
-          router.replace('/login');
-          return;
-        }
-
-        if (!res.ok) throw new Error('Error cargando cierres');
-        const data = await res.json();
-        setCierres(data.data?.cierres || data.cierres || []);
+        setCierres(await leerCierres(companyId));
         setError('');  // Limpiar error anterior si lo hay
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error desconocido');
@@ -87,29 +78,11 @@ export default function CierrePage() {
   const handleCloseFiscalYear = async (ejercicio: string) => {
     if (!confirm(`¿Cerrar ejercicio ${ejercicio}? Esta acción es definitiva.`)) return;
 
-    const token = getToken();
-    if (!token) {
-      router.replace('/login');
-      return;
-    }
-
     try {
-      const res = await fetch(`${API}/companies/${companyId}/accounting/closures/${ejercicio}/status`, {
+      await apiFetch(`/companies/${companyId}/accounting/closures/${ejercicio}/status`, {
         method: 'PATCH',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
         body: JSON.stringify({ estado: 'CERRADO' }),
       });
-
-      if (res.status === 401) {
-        clearSession();
-        router.replace('/login');
-        return;
-      }
-
-      if (!res.ok) throw new Error('Error cerrando ejercicio');
 
       setCierres(cierres.map((c) =>
         c.ejercicio === ejercicio ? { ...c, estado: 'CERRADO', fechaCierre: new Date().toISOString() } : c
@@ -126,43 +99,19 @@ export default function CierrePage() {
       return;
     }
 
-    const token = getToken();
-    if (!token) {
-      router.replace('/login');
-      return;
-    }
-
     try {
       // El backend recibe el fichero en crudo (express.raw) y toma el nombre de ?nombre=.
       const params = new URLSearchParams({ tipoContenido: uploadData.tipo, nombre: uploadData.file.name });
-      const res = await fetch(
-        `${API}/companies/${companyId}/accounting/closures/${ejercicio}/upload?${params}`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': uploadData.file.type || 'application/octet-stream',
-          },
-          body: uploadData.file,
-        }
-      );
-
-      if (res.status === 401) {
-        clearSession();
-        router.replace('/login');
-        return;
-      }
-
-      if (!res.ok) throw new Error('Error subiendo archivo');
+      await apiFetchRaw(`/companies/${companyId}/accounting/closures/${ejercicio}/upload?${params}`, {
+        method: 'POST',
+        headers: { 'Content-Type': uploadData.file.type || 'application/octet-stream' },
+        body: uploadData.file,
+      });
 
       setShowUpload(false);
       setUploadData({ tipo: 'BALANCE_GENERAL', file: null });
       // Recargar cierres
-      const listRes = await fetch(`${API}/companies/${companyId}/accounting/closures`, {
-        headers: { 'Authorization': `Bearer ${token}` },
-      });
-      const data = await listRes.json();
-      setCierres(data.data || data || []);
+      setCierres(await leerCierres(companyId));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error subiendo archivo');
     }

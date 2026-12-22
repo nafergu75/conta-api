@@ -125,6 +125,42 @@ export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}
   return (cuerpo && typeof cuerpo === 'object' && 'data' in cuerpo ? cuerpo.data : cuerpo) as T;
 }
 
+/**
+ * fetch contra el backend con el token de la sesion, para lo que no es una
+ * respuesta JSON normal: imagenes, ficheros, subidas en crudo (un File con su
+ * Content-Type)... Mismo trato que apiFetch: sin red -> ApiError 0; 401 ->
+ * cierra la sesion y lleva al login; 403 de contrasena provisional -> a
+ * cambiarla; otra respuesta no ok -> ApiError con el mensaje del servidor.
+ * Devuelve la Response (ok) sin leer el cuerpo.
+ */
+export async function apiFetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const token = getToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError('No se puede conectar con el servidor.', 0);
+  }
+
+  if (res.status === 401) {
+    redirigirALogin();
+    throw new ApiError('Tu sesión ha caducado. Vuelve a iniciar sesión.', 401);
+  }
+  if (!res.ok) throw await errorDeRespuesta(res);
+  return res;
+}
+
+/** Como apiFetchRaw, y devuelve el cuerpo como Blob (para mostrar una imagen o guardar un fichero). */
+export async function apiFetchBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+  return (await apiFetchRaw(path, init)).blob();
+}
+
 /** Descarga binaria (PDF, fichero AEAT...) con el token de la sesion. */
 export async function apiDownload(path: string, nombreFichero: string, init: RequestInit = {}): Promise<void> {
   await apiDownloadConCabeceras(path, nombreFichero, init);
@@ -163,7 +199,7 @@ export async function apiDownloadConCabeceras(path: string, nombreFichero: strin
 }
 
 /**
- * Para las pantallas que todavia llaman a fetch directamente: el error de una
+ * Lo usa apiFetchRaw (las pantallas ya no llaman a fetch directamente): el error de una
  * respuesta no ok con el mensaje del servidor (en castellano), en vez de
  * «Error 403». Si es el 403 de la contrasena provisional, lleva a cambiarla.
  */

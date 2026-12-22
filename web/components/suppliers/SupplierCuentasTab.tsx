@@ -2,10 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Trash, Plus, Check, X, Star } from '@phosphor-icons/react';
-import { getToken } from '@/lib/auth';
-import { errorDeRespuesta } from '@/lib/api';
-
-const API = '/api/conta';
+import { apiFetch } from '@/lib/api';
 
 interface CuentaBancaria {
   id: string;
@@ -46,14 +43,8 @@ export function SupplierCuentasTab({ supplierId, companyId }: SupplierCuentasTab
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API}/companies/${companyId}/proveedores/${supplierId}/bank-accounts`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-
-      if (!res.ok) throw await errorDeRespuesta(res);
-
-      const data = await res.json();
-      setCuentas(data.data || data || []);
+      const data = await apiFetch<CuentaBancaria[]>(`/companies/${companyId}/proveedores/${supplierId}/bank-accounts`);
+      setCuentas(data || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar cuentas');
     } finally {
@@ -79,19 +70,10 @@ export function SupplierCuentasTab({ supplierId, companyId }: SupplierCuentasTab
     }
 
     try {
-      const res = await fetch(`${API}/companies/${companyId}/proveedores/${supplierId}/bank-accounts`, {
+      await apiFetch(`/companies/${companyId}/proveedores/${supplierId}/bank-accounts`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${getToken()}`,
-        },
         body: JSON.stringify(formData),
       });
-
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error(j.message || `Error ${res.status}`);
-      }
 
       setCreando(false);
       resetForm();
@@ -105,12 +87,7 @@ export function SupplierCuentasTab({ supplierId, companyId }: SupplierCuentasTab
     if (!confirm('¿Estás seguro de que deseas eliminar esta cuenta bancaria?')) return;
 
     try {
-      const res = await fetch(`${API}/companies/${companyId}/proveedores/${supplierId}/bank-accounts/${cuentaId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-
-      if (!res.ok) throw await errorDeRespuesta(res);
+      await apiFetch(`/companies/${companyId}/proveedores/${supplierId}/bank-accounts/${cuentaId}`, { method: 'DELETE' });
 
       await loadCuentas();
     } catch (err) {
@@ -120,12 +97,7 @@ export function SupplierCuentasTab({ supplierId, companyId }: SupplierCuentasTab
 
   const handleSetPrincipal = async (cuentaId: string) => {
     try {
-      const res = await fetch(`${API}/companies/${companyId}/proveedores/${supplierId}/bank-accounts/${cuentaId}/set-principal`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-
-      if (!res.ok) throw await errorDeRespuesta(res);
+      await apiFetch(`/companies/${companyId}/proveedores/${supplierId}/bank-accounts/${cuentaId}/set-principal`, { method: 'PUT' });
 
       await loadCuentas();
     } catch (err) {

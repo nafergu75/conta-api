@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImageSquare, Trash, UploadSimple } from '@phosphor-icons/react';
-import { API_BASE, apiFetch, companyPath, errorMessage } from '@/lib/api';
-import { getToken } from '@/lib/auth';
+import { apiFetch, apiFetchBlob, companyPath, errorMessage } from '@/lib/api';
 
 /**
  * Logo de la empresa: sale arriba a la derecha en las facturas.
@@ -15,20 +14,14 @@ export function LogoEmpresa({ puedeEditar }: { puedeEditar: boolean }) {
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  // La imagen va con el token de la sesion: se pide con fetch y se muestra como blob.
+  // La imagen va con el token de la sesion: se pide como blob. Sin logo (404) o sin red, no se muestra.
   const cargar = useCallback(async () => {
-    const token = getToken();
-    const res = await fetch(`${API_BASE}${companyPath('/legal-config/logo')}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    }).catch(() => null);
+    const blob = await apiFetchBlob(companyPath('/legal-config/logo')).catch(() => null);
     setUrl((anterior) => {
       if (anterior) URL.revokeObjectURL(anterior);
       return null;
     });
-    if (res?.ok) {
-      const blob = await res.blob();
-      setUrl(URL.createObjectURL(blob));
-    }
+    if (blob) setUrl(URL.createObjectURL(blob));
   }, []);
 
   useEffect(() => {

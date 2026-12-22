@@ -2,10 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Trash, Plus, Check, X } from '@phosphor-icons/react';
-import { getToken } from '@/lib/auth';
-import { errorDeRespuesta } from '@/lib/api';
-
-const API = '/api/conta';
+import { apiFetch } from '@/lib/api';
 
 interface Contacto {
   id: string;
@@ -49,14 +46,8 @@ export function SupplierContactosTab({ supplierId, companyId }: SupplierContacto
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API}/companies/${companyId}/proveedores/${supplierId}/contacts`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-
-      if (!res.ok) throw await errorDeRespuesta(res);
-
-      const data = await res.json();
-      setContactos(data.data || data || []);
+      const data = await apiFetch<Contacto[]>(`/companies/${companyId}/proveedores/${supplierId}/contacts`);
+      setContactos(data || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar contactos');
     } finally {
@@ -83,16 +74,10 @@ export function SupplierContactosTab({ supplierId, companyId }: SupplierContacto
     }
 
     try {
-      const res = await fetch(`${API}/companies/${companyId}/proveedores/${supplierId}/contacts`, {
+      await apiFetch(`/companies/${companyId}/proveedores/${supplierId}/contacts`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${getToken()}`,
-        },
         body: JSON.stringify(formData),
       });
-
-      if (!res.ok) throw await errorDeRespuesta(res);
 
       setCreando(false);
       resetForm();
@@ -106,12 +91,7 @@ export function SupplierContactosTab({ supplierId, companyId }: SupplierContacto
     if (!confirm('¿Estás seguro de que deseas eliminar este contacto?')) return;
 
     try {
-      const res = await fetch(`${API}/companies/${companyId}/proveedores/${supplierId}/contacts/${contactoId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-
-      if (!res.ok) throw await errorDeRespuesta(res);
+      await apiFetch(`/companies/${companyId}/proveedores/${supplierId}/contacts/${contactoId}`, { method: 'DELETE' });
 
       await loadContactos();
     } catch (err) {

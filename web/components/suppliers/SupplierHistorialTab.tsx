@@ -1,10 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getToken } from '@/lib/auth';
-import { errorDeRespuesta } from '@/lib/api';
-
-const API = '/api/conta';
+import { apiFetch } from '@/lib/api';
 
 interface AuditEntry {
   id: string;
@@ -37,14 +34,8 @@ export function SupplierHistorialTab({ supplierId, companyId }: SupplierHistoria
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API}/companies/${companyId}/proveedores/${supplierId}/audit-trail`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-
-      if (!res.ok) throw await errorDeRespuesta(res);
-
-      const data = await res.json();
-      setHistorial(data.data || data || []);
+      const data = await apiFetch<AuditEntry[]>(`/companies/${companyId}/proveedores/${supplierId}/audit-trail`);
+      setHistorial(data || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar historial');
     } finally {
