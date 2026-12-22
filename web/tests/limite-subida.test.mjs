@@ -1,7 +1,7 @@
 // CFG-14: la API corre en Vercel, que corta las peticiones de mas de ~4,5 MB.
 // Las pantallas que suben un fichero suelto (Archivo, diligencia del Registro
-// Mercantil, OCR) avisan antes de enviar si pasa de 4 MB, en castellano, y la
-// de OCR ya no anuncia «hasta 150MB».
+// Mercantil) avisan antes de enviar si pasa de 4 MB, en castellano. La de la
+// Bandeja OCR se retiro (SOB-04).
 // Se ejecuta con `npm test` (node:test).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,10 +25,4 @@ test('el maximo es 4 MB y el aviso dice el nombre, el peso y el maximo', () => {
 test('Archivo y la diligencia del Registro Mercantil comprueban el tamano antes de enviar', () => {
   assert.match(leer('app/dashboard/archivo/page.tsx'), /errorTamanoSubida\(fichero\)/);
   assert.match(leer('app/dashboard/registro-mercantil/page.tsx'), /errorTamanoSubida\(archivo\)/);
-});
-
-test('la pantalla de OCR no anuncia 150MB y descarta los PDF de mas de 4 MB', () => {
-  const ocr = leer('app/dashboard/ocr/upload/page.tsx');
-  assert.doesNotMatch(ocr, /150\s*MB/i);
-  assert.match(ocr, /errorTamanoSubida/);
 });

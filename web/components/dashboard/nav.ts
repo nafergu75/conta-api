@@ -119,19 +119,6 @@ export const NAV_GROUPS: NavGroup[] = [
         ],
         requiredRoles: ['compras:read', 'contabilidad:read'],
       },
-      // La Bandeja OCR (slug 'ocr') está fuera del menú hasta que funcione: ver esRutaDesactivada.
-      {
-        label: 'Analytics OCR',
-        slug: 'ocr/analytics',
-        description: 'Estadísticas y métricas del procesamiento de facturas con OCR.',
-        implemented: true,
-        endpoints: [
-          'GET /companies/:id/ocr/analytics/kpis',
-          'GET /companies/:id/ocr/analytics/timeline',
-          'GET /companies/:id/ocr/analytics/distribution',
-        ],
-        requiredRoles: ['compras:read', 'ventas:read', 'contabilidad:read'],
-      },
       {
         label: 'Compras',
         slug: 'compras',
@@ -583,15 +570,13 @@ export function esRutaSoloEspana(href: string): boolean {
 }
 
 /**
- * Pantallas retiradas hasta que funcionen: la Bandeja OCR (todo /dashboard/ocr
- * salvo Analytics OCR: la subida falla). No está en el menú, Carmen no enlaza a
- * ella y quien entre por la URL ve un aviso (app/dashboard/ocr/layout.tsx). El
- * lector de gastos (/dashboard/compras/lector-gastos) ya registra la factura y
- * vuelve a estar en el menú.
+ * Pantallas retiradas: la Bandeja OCR de iLovePDF (todo /dashboard/ocr, con su
+ * Analytics) se quitó de la web y del servidor (SOB-04). Carmen no enlaza a
+ * ella aunque una respuesta antigua la nombre. El lector de gastos
+ * (/dashboard/compras/lector-gastos) es el que registra la factura.
  */
 export function esRutaDesactivada(href: string): boolean {
   const ruta = href.split(/[?#]/)[0].replace(/\/+$/, '');
-  const dentroDe = (r: string) => ruta === r || ruta.startsWith(`${r}/`);
-  if (dentroDe('/dashboard/ocr/analytics')) return false;
-  return dentroDe('/dashboard/ocr');
+  const retirada = '/dashboard/ocr';
+  return ruta === retirada || ruta.startsWith(`${retirada}/`);
 }

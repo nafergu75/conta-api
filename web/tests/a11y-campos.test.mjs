@@ -17,7 +17,6 @@ const SENALADOS = [
   'components/suppliers/SupplierContactosTab.tsx',
   'components/suppliers/SupplierCuentasTab.tsx',
   'components/suppliers/ExportSupplierModal.tsx',
-  'app/dashboard/ocr/page.tsx',
   'app/dashboard/cierre-contable/page.tsx',
   'app/dashboard/tesoreria/conciliacion/page.tsx',
   'app/dashboard/admin/page.tsx',
