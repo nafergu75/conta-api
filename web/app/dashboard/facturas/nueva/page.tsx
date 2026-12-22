@@ -26,6 +26,7 @@ import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { useCuentasLinea } from '@/lib/subcuentas';
 import { CuentaLinea } from '@/components/contabilidad/CuentaLinea';
 import { hoyEspana, LIMITE_SIMPLIFICADA, useRedSeguridad } from '@/lib/verifactu';
+import { avisosParaLaFicha, simplificadaPasaDe400 } from '@/lib/simplificada';
 import AvisoRedSeguridad from '@/components/verifactu/AvisoRedSeguridad';
 import AvisoEmpresaPruebas from '@/components/verifactu/AvisoEmpresaPruebas';
 import AvisoEnviosVerifactu from '@/components/verifactu/AvisoEnviosVerifactu';
@@ -1379,6 +1380,8 @@ function FormularioFactura() {
   // Simplificada (F2): hasta 3.000 € de base mas IVA, en euros.
   const totalSimplificada = calculo.cuenta ? r2(calculo.cuenta.base + calculo.cuenta.iva) : null;
   const simplificadaExcedida = !esRect && espanola && tipoFactura === 'F2' && totalSimplificada !== null && totalSimplificada > LIMITE_SIMPLIFICADA;
+  // Entre 400 € y 3.000 €: se guarda y se emite, pero avisa (solo algunas actividades llegan a 3.000 €).
+  const simplificadaMasDe400 = simplificadaPasaDe400({ tipoFactura, esRect, espanola, totalConIva: totalSimplificada, limite: LIMITE_SIMPLIFICADA });
   // VERI*FACTU rechaza la completa porque el cliente no tiene NIF válido: si cabe como simplificada, se propone.
   const propuestaF2 = propuestaSimplificada(errorVf, {
     tipoFactura,
@@ -1846,8 +1849,9 @@ function FormularioFactura() {
           method: 'PUT',
           body: JSON.stringify(cuerpo()),
         });
-        // Rectificativa: los avisos que no bloquean (IVA al periodo de la original, plazos...) se enseñan en la ficha.
-        if (esRect) guardarAvisosVenta(id, r?.invoice?.avisosFiscales);
+        // Los avisos que no bloquean se enseñan en la ficha: en una rectificativa, todos (IVA al periodo de la original,
+        // plazos...); en una factura, el de la simplificada de más de 400 € (avisosParaLaFicha).
+        guardarAvisosVenta(id, avisosParaLaFicha(esRect, r?.invoice?.avisosFiscales));
       } else {
         // Primer cliente de una empresa española sin el plan de la gestoría: se pregunta antes.
         const creada = await avisoPlan.intentar((extra) =>
@@ -1865,7 +1869,7 @@ function FormularioFactura() {
         // Si pasarlo a factura falla, el siguiente intento modifica este borrador (no crea otro).
         setIdCreado(invoice.id);
         creadoAhora = invoice.id;
-        if (esRect) guardarAvisosVenta(invoice.id, invoice.avisosFiscales);
+        guardarAvisosVenta(invoice.id, avisosParaLaFicha(esRect, invoice.avisosFiscales));
       }
       if (esRect) setModoGuardado(ticket ? 'ticket' : 'rectificativa');
       if (emitir && !esProforma) {
@@ -1889,7 +1893,7 @@ function FormularioFactura() {
           return;
         }
         const { invoice } = emitida.r;
-        if (esRect) guardarAvisosVenta(id, invoice.avisosFiscales);
+        guardarAvisosVenta(id, avisosParaLaFicha(esRect, invoice.avisosFiscales));
         if (invoice.contabilizada === false) {
           try {
             sessionStorage.setItem(`conta_sin_asiento_${id}`, invoice.motivoSinAsiento || 'No se pudo contabilizar.');
@@ -2099,10 +2103,15 @@ function FormularioFactura() {
               </p>
             )}
             {!esRect && tipoFactura === 'F2' && (
-              <p className={`mt-1 text-xs ${simplificadaExcedida ? 'text-red-700' : 'text-slate-500'}`}>
+              <p
+                role={simplificadaMasDe400 ? 'status' : undefined}
+                className={`mt-1 text-xs ${simplificadaExcedida ? 'text-red-700' : simplificadaMasDe400 ? 'text-amber-800' : 'text-slate-500'}`}
+              >
                 {simplificadaExcedida
                   ? `Esta factura suma ${fmtCuenta(totalSimplificada ?? 0)} con IVA: una simplificada solo llega a 3.000 €. Cámbiala a completa (F1).`
-                  : 'En general, hasta 400 € con IVA; hasta 3.000 € solo en algunas actividades (comercio al por menor, hostelería, transporte de viajeros…). En VERI*FACTU la simplificada no lleva los datos del cliente: si hay que identificarlo, usa la completa (F1).'}
+                  : simplificadaMasDe400
+                    ? `Esta factura suma ${fmtCuenta(totalSimplificada ?? 0)} con IVA. En general, una simplificada solo vale hasta 400 €; hasta 3.000 € solo en algunas actividades (comercio al por menor, hostelería, transporte de viajeros…). Si tu actividad no es una de ellas, cámbiala a completa (F1). Puedes guardarla o emitirla igualmente.`
+                    : 'En general, hasta 400 € con IVA; hasta 3.000 € solo en algunas actividades (comercio al por menor, hostelería, transporte de viajeros…). En VERI*FACTU la simplificada no lleva los datos del cliente: si hay que identificarlo, usa la completa (F1).'}
               </p>
             )}
             {esRect && (
