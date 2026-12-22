@@ -26,6 +26,8 @@ import { diasEntre } from '@/lib/aeatCalendar';
 import { errorTamanoSubida } from '@/lib/limiteSubida';
 import { DatosMemoria } from './DatosMemoria';
 import { TEXTO_CONFIRMAR_FORZAR, puedeForzarLista } from '@/lib/cuentasAnuales';
+import { cuerpoFechasCuentas, tituloDeposito } from '@/lib/fechasCuentas';
+import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 
 /**
  * Registro Mercantil: legalizacion de libros (4 meses desde el cierre) y
@@ -63,6 +65,11 @@ interface Ejercicio {
   closingDate: string | null;
   legalizationDeadline: string | null;
   accountsDepositDeadline: string | null;
+  /** ARI-08: fechas anotadas y plazos que calcula el servidor (null hasta cerrar). */
+  fechaFormulacion: string | null;
+  fechaAprobacionJunta: string | null;
+  formulationDeadline: string | null;
+  approvalDeadline: string | null;
 }
 
 interface Libro {
@@ -193,12 +200,12 @@ function diasHasta(iso: string | null): number | null {
   return diasEntre(hoyIso(), iso.slice(0, 10));
 }
 
-function Plazo({ titulo, fechaLimite, hecho }: { titulo: string; fechaLimite: string | null; hecho: boolean }) {
+function Plazo({ titulo, fechaLimite, hecho, textoHecho = 'Hecho' }: { titulo: string; fechaLimite: string | null; hecho: boolean; textoHecho?: string }) {
   const dias = diasHasta(fechaLimite);
   let nota = 'Se calcula al cerrar el ejercicio';
   let color = 'text-slate-500';
   if (hecho) {
-    nota = 'Hecho';
+    nota = textoHecho;
     color = 'text-green-700';
   } else if (dias !== null) {
     nota = dias < 0 ? `Vencido hace ${-dias} días` : dias === 0 ? 'Vence hoy' : `Quedan ${dias} días`;
@@ -209,6 +216,64 @@ function Plazo({ titulo, fechaLimite, hecho }: { titulo: string; fechaLimite: st
       <p className="text-sm text-slate-600">{titulo}</p>
       <p className="mt-1 text-xl font-semibold text-slate-900 tabular-nums">{fecha(fechaLimite)}</p>
       <p className={`mt-1 text-sm ${color}`}>{nota}</p>
+    </div>
+  );
+}
+
+/** ARI-08: fecha de formulación y de aprobación por la junta del ejercicio. */
+function FechasCuentasForm({
+  ejercicio,
+  puedeEditar,
+  ocupado,
+  onGuardar,
+}: {
+  ejercicio: Ejercicio;
+  puedeEditar: boolean;
+  ocupado: boolean;
+  onGuardar: (cuerpo: ReturnType<typeof cuerpoFechasCuentas>) => void;
+}) {
+  const [formulacion, setFormulacion] = useState(ejercicio.fechaFormulacion ?? '');
+  const [aprobacion, setAprobacion] = useState(ejercicio.fechaAprobacionJunta ?? '');
+  useEffect(() => {
+    setFormulacion(ejercicio.fechaFormulacion ?? '');
+    setAprobacion(ejercicio.fechaAprobacionJunta ?? '');
+  }, [ejercicio.id, ejercicio.fechaFormulacion, ejercicio.fechaAprobacionJunta]);
+  const cuerpo = cuerpoFechasCuentas(ejercicio, { fechaFormulacion: formulacion, fechaAprobacionJunta: aprobacion });
+  const hayCambios = Object.keys(cuerpo).length > 0;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-4">
+      <p className="text-sm text-slate-600">Fechas de las cuentas anuales</p>
+      <label className="mt-2 block text-sm text-slate-700">
+        Formuladas por los administradores el
+        <input
+          type="date"
+          value={formulacion}
+          onChange={(e) => setFormulacion(e.target.value)}
+          disabled={!puedeEditar || ocupado}
+          className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1 text-sm"
+        />
+      </label>
+      <label className="mt-2 block text-sm text-slate-700">
+        Aprobadas por la junta el
+        <input
+          type="date"
+          value={aprobacion}
+          onChange={(e) => setAprobacion(e.target.value)}
+          disabled={!puedeEditar || ocupado}
+          className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1 text-sm"
+        />
+      </label>
+      {puedeEditar && (
+        <button
+          type="button"
+          onClick={() => onGuardar(cuerpo)}
+          disabled={!hayCambios || ocupado}
+          className="mt-3 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        >
+          {ocupado ? 'Guardando…' : 'Guardar fechas'}
+        </button>
+      )}
+      <p className="mt-2 text-xs text-slate-500">Con la fecha de aprobación, el depósito vence un mes después.</p>
     </div>
   );
 }
@@ -354,6 +419,22 @@ export default function RegistroMercantilPage() {
     }
   };
 
+  // ARI-08: los avisos de plazo (3 y 6 meses) no impiden guardar.
+  const guardarFechasCuentas = async (cuerpo: ReturnType<typeof cuerpoFechasCuentas>) => {
+    setOcupado('fechasCuentas');
+    setAviso(null);
+    try {
+      const r = await apiFetch<{ avisos?: string[] }>(`/fiscal-years/${fyId}/fechas-cuentas`, { method: 'PUT', body: JSON.stringify(cuerpo) });
+      await cargarEjercicios(fyId || undefined);
+      const avisos = r.avisos ?? [];
+      setAviso(avisos.length ? { tipo: 'atencion', texto: 'Fechas guardadas, con avisos:', lineas: avisos } : { tipo: 'ok', texto: 'Fechas guardadas.' });
+    } catch (e) {
+      setAviso({ tipo: 'error', texto: errorMessage(e) });
+    } finally {
+      setOcupado('');
+    }
+  };
+
   const descargar = (clave: string, ruta: string, nombre: string) =>
     accion(clave, () => apiDownload(ruta, nombre), 'Descarga iniciada.');
 
@@ -476,7 +557,29 @@ export default function RegistroMercantilPage() {
               </Link>
             </div>
             <Plazo titulo="Legalización de libros" fechaLimite={ejercicio.legalizationDeadline} hecho={legalizado} />
-            <Plazo titulo="Depósito de cuentas anuales (plazo máximo)" fechaLimite={ejercicio.accountsDepositDeadline} hecho={depositado} />
+            <Plazo titulo={tituloDeposito(ejercicio.fechaAprobacionJunta)} fechaLimite={ejercicio.accountsDepositDeadline} hecho={depositado} />
+          </section>
+
+          {/* ARI-08: formulación (cierre + 3 meses) y aprobación por la junta (cierre + 6 meses) */}
+          <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <Plazo
+              titulo="Formulación de las cuentas (3 meses desde el cierre)"
+              fechaLimite={ejercicio.formulationDeadline}
+              hecho={!!ejercicio.fechaFormulacion}
+              textoHecho={`Formuladas el ${fecha(ejercicio.fechaFormulacion)}`}
+            />
+            <Plazo
+              titulo="Aprobación por la junta (6 meses desde el cierre)"
+              fechaLimite={ejercicio.approvalDeadline}
+              hecho={!!ejercicio.fechaAprobacionJunta}
+              textoHecho={`Aprobadas el ${fecha(ejercicio.fechaAprobacionJunta)}`}
+            />
+            <FechasCuentasForm
+              ejercicio={ejercicio}
+              puedeEditar={puedeEditar}
+              ocupado={ocupado === 'fechasCuentas'}
+              onGuardar={guardarFechasCuentas}
+            />
           </section>
 
           {/* 1. Legalizacion de libros */}
@@ -841,6 +944,7 @@ function DialogoRegistro({
   };
 
   const conDatosPresentacion = dialogo.tipo === 'presentarCuentas' || dialogo.tipo === 'presentarExpediente';
+  const entradaRef = useFocoAlAbrir<HTMLInputElement>(conDatosPresentacion);
   const campo = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500';
 
   return (
@@ -856,7 +960,7 @@ function DialogoRegistro({
             <p className="text-sm text-slate-600">Datos del justificante que te da sede.registradores.org al presentar.</p>
             <div>
               <label htmlFor="d-entrada" className="block text-sm font-medium text-slate-700">Número de entrada</label>
-              <input id="d-entrada" value={entrada} onChange={(e) => setEntrada(e.target.value)} className={`${campo} font-mono`} autoFocus />
+              <input ref={entradaRef} id="d-entrada" value={entrada} onChange={(e) => setEntrada(e.target.value)} className={`${campo} font-mono`} />
             </div>
             <div>
               <label htmlFor="d-csv" className="block text-sm font-medium text-slate-700">CSV del justificante <span className="font-normal text-slate-500">(opcional)</span></label>
@@ -879,9 +983,9 @@ function DialogoRegistro({
             ].map(([valor, label, ayuda]) => (
               <label key={valor} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm">
                 <input type="radio" name="resolucion" value={valor} checked={resolucion === valor} onChange={() => setResolucion(valor)} className="mt-0.5" />
-                <span>
-                  <span className="font-medium text-slate-800">{label}</span>
-                  <span className="block text-slate-500">{ayuda}</span>
+                <span className="font-medium text-slate-800">
+                  {label}
+                  <span className="font-normal block text-slate-500">{ayuda}</span>
                 </span>
               </label>
             ))}

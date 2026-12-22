@@ -8,6 +8,7 @@ import EditorPermisos from '@/components/admin/EditorPermisos';
 import ContrasenaProvisional from '@/components/admin/ContrasenaProvisional';
 import { Modal, PREGUNTA_CAMBIO_PERFIL, PREGUNTA_COPIADA, ResumenDelPerfil } from '@/components/admin/comunes';
 import { areasParaEnviar, difiereDelPerfil, esAdministrador, esEmpresaEspanola, perfilDe, todoNinguno } from '@/components/admin/permisos';
+import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 import {
   CODIGO_YA_TIENE_ACCESO,
   OTRA_CONTRASENA,
@@ -83,6 +84,8 @@ type Props =
 export default function FormularioUsuario(props: Props) {
   const { catalogo, empresas, onClose } = props;
   const editando = props.modo === 'editar' ? props.usuario : null;
+  // Al dar de alta, el foco empieza en el correo.
+  const emailRef = useFocoAlAbrir<HTMLInputElement>(!editando);
 
   const [companyId, setCompanyId] = useState(props.companyId);
   const [nombre, setNombre] = useState(editando?.nombre ?? '');
@@ -312,12 +315,12 @@ export default function FormularioUsuario(props: Props) {
               Correo <span aria-hidden>*</span>
             </label>
               <input
+                ref={emailRef}
                 id="usuario-email"
                 type="email"
                 inputMode="email"
                 required
                 autoComplete="off"
-                autoFocus
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);

@@ -409,9 +409,9 @@ export default function CertificadoVerifactu({
                       disabled={enviando}
                       className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
                     />
-                    <span>
-                      <span className="block font-medium text-slate-900">{titulo}</span>
-                      <span className="block text-slate-600">{ayuda}</span>
+                    <span className="block font-medium text-slate-900">
+                      {titulo}
+                      <span className="font-normal block text-slate-600">{ayuda}</span>
                     </span>
                   </label>
                 ))}

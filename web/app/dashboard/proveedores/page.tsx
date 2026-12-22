@@ -10,6 +10,7 @@ import { paisDelPrefijo } from '@/lib/compras';
 import { mensajeSinAcceso, PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
 import { useAvisoPlanAnterior } from '@/components/contabilidad/AvisoPlanAnterior';
 import { CampoWeb, EnlaceWeb } from '@/components/terceros/Web';
+import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 
 interface Proveedor {
   id: string;
@@ -300,6 +301,7 @@ function NuevoProveedorModal({ onClose, onCreated }: { onClose: () => void; onCr
   const [d, setD] = useState({ nombreFiscal: '', nifCif: '', pais: 'ES', direccion: '', cp: '', municipio: '', provincia: '', email: '', telefono: '', web: '' });
   const [saving, setSaving] = useState(false);
   const avisoPlan = useAvisoPlanAnterior();
+  const nombreRef = useFocoAlAbrir<HTMLInputElement>();
   const [error, setError] = useState<string | null>(null);
   const [campo, setCampo] = useState<string | undefined>();
 
@@ -371,7 +373,7 @@ function NuevoProveedorModal({ onClose, onCreated }: { onClose: () => void; onCr
             <label htmlFor="np-nombre" className={label}>
               Nombre fiscal *
             </label>
-            <input id="np-nombre" autoFocus required value={d.nombreFiscal} onChange={set('nombreFiscal')} aria-invalid={campo === 'nombreFiscal'} className={inputClass} />
+            <input ref={nombreRef} id="np-nombre" required value={d.nombreFiscal} onChange={set('nombreFiscal')} aria-invalid={campo === 'nombreFiscal'} className={inputClass} />
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="np-pais" className={label}>

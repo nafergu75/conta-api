@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { empresaInicial, RUTA_CAMBIAR_CONTRASENA, saveSession } from '@/lib/auth';
 
 const API = '/api/conta';
@@ -93,15 +92,12 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-[100dvh] bg-white flex flex-col items-center justify-center px-4">
-      <Link
-        href="/"
-        className="flex items-center gap-2 font-semibold text-xl text-slate-900 mb-8"
-      >
+      <div className="flex items-center gap-2 font-semibold text-xl text-slate-900 mb-8">
         <span className="w-8 h-8 bg-accent-600 rounded-lg flex items-center justify-center text-white font-bold text-sm">
           CA
         </span>
         Conta API
-      </Link>
+      </div>
 
       <div className="w-full max-w-sm bg-white border border-slate-200 rounded-xl shadow-sm p-8">
         <h1 className="text-xl font-semibold text-slate-900 mb-1">

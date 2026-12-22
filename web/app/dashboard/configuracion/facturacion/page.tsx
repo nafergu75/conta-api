@@ -494,9 +494,9 @@ export default function FacturacionPage() {
                 disabled={off}
                 className="mt-1 h-4 w-4 accent-emerald-600"
               />
-              <span className="text-sm">
-                <span className="font-medium text-slate-900">Mostrar el IBAN en la factura</span>
-                <span className="block text-slate-600">Solo sale cuando la forma de pago es transferencia. Quítalo si no quieres que tu cuenta salga en las facturas.</span>
+              <span className="text-sm font-medium text-slate-900">
+                Mostrar el IBAN en la factura
+                <span className="font-normal block text-slate-600">Solo sale cuando la forma de pago es transferencia. Quítalo si no quieres que tu cuenta salga en las facturas.</span>
               </span>
             </label>
             <div>
@@ -579,9 +579,9 @@ export default function FacturacionPage() {
                     aria-describedby="ieepnrRepercute-ayuda"
                     className="mt-1 h-4 w-4 accent-emerald-600"
                   />
-                  <span className="text-sm">
-                    <span className="font-medium text-slate-900">{CASILLA_IEEPNR}</span>
-                    <span id="ieepnrRepercute-ayuda" className="block text-slate-600">
+                  <span className="text-sm font-medium text-slate-900">
+                    {CASILLA_IEEPNR}
+                    <span id="ieepnrRepercute-ayuda" className="font-normal block text-slate-600">
                       La serie A usará la plantilla A: columnas {COLUMNAS_PLANTILLA_A}. Se crea también la serie PA, para las proformas de envases. Sin marcar, la
                       serie A sigue con la estándar (concepto, cantidad, precio y descuento), y en una serie con la plantilla A elegida a mano el IEEPNR sale a 0.
                       Si en Configuración &gt; Series le eliges otra plantilla a la serie A, manda la elegida.
@@ -666,9 +666,9 @@ export default function FacturacionPage() {
                       aria-describedby="vendeCeramica-ayuda"
                       className="mt-1 h-4 w-4 accent-emerald-600"
                     />
-                    <span className="text-sm">
-                      <span className="font-medium text-slate-900">{CASILLA_CERAMICA}</span>
-                      <span id="vendeCeramica-ayuda" className="block text-slate-600">
+                    <span className="text-sm font-medium text-slate-900">
+                      {CASILLA_CERAMICA}
+                      <span id="vendeCeramica-ayuda" className="font-normal block text-slate-600">
                         Se crean la serie B y la PB (proformas de cerámica) con la plantilla B: {COLUMNAS_PLANTILLA_B}, además de la obra, los pesos neto y bruto y el
                         cargo de palets. Si ya tienes una serie B de facturas activa, se usa esa. Sin marcar, la serie B sigue con la estándar; quitar la marca no borra ni desactiva la serie. En cualquier serie
                         puedes elegir la plantilla B a mano.

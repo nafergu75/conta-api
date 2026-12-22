@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImageSquare, Trash, UploadSimple } from '@phosphor-icons/react';
-import { API_BASE, apiFetch, companyPath, errorMessage } from '@/lib/api';
-import { getToken } from '@/lib/auth';
+import { apiFetch, apiFetchBlob, companyPath, errorMessage } from '@/lib/api';
 
 /**
  * Una imagen de la plantilla B de factura (Configuración > Facturación): el
@@ -29,15 +28,14 @@ export default function ImagenPlantilla({
   const input = useRef<HTMLInputElement>(null);
   const idInput = `imagen-${tipo}`;
 
-  // La imagen va con el token de la sesión: se pide con fetch y se muestra como blob.
+  // La imagen va con el token de la sesión: se pide como blob. Sin imagen (404) o sin red, no se muestra.
   const cargar = useCallback(async () => {
-    const token = getToken();
-    const res = await fetch(`${API_BASE}${ruta}`, { headers: token ? { Authorization: `Bearer ${token}` } : undefined }).catch(() => null);
+    const blob = await apiFetchBlob(ruta).catch(() => null);
     setUrl((anterior) => {
       if (anterior) URL.revokeObjectURL(anterior);
       return null;
     });
-    if (res?.ok) setUrl(URL.createObjectURL(await res.blob()));
+    if (blob) setUrl(URL.createObjectURL(blob));
   }, [ruta]);
 
   useEffect(() => {

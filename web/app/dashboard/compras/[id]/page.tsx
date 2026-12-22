@@ -28,6 +28,7 @@ import ContabilizarButton from '@/components/ContabilizarButton';
 import CobrosFactura from '@/components/CobrosFactura';
 import AplicacionesAbono from '@/components/compras/AplicacionesAbono';
 import { textoIvaIntraFicha } from '@/lib/ivaIntraGasto';
+import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 
 export default function GastoDetailPage() {
   const gastoId = useParams().id as string;
@@ -587,6 +588,7 @@ function ModalAnular({
 }) {
   const conContraasiento = gasto.acciones.anular.conContraasiento;
   const [motivo, setMotivo] = useState('');
+  const motivoRef = useFocoAlAbrir<HTMLTextAreaElement>();
   const [fecha, setFecha] = useState(hoyIso());
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
@@ -658,7 +660,7 @@ function ModalAnular({
         <label htmlFor="anular-motivo" className="mb-1 block text-sm font-medium text-slate-700">
           Motivo *
         </label>
-        <textarea id="anular-motivo" autoFocus rows={3} maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-invalid={campo === 'motivo'} className={campoCls} />
+        <textarea ref={motivoRef} id="anular-motivo" rows={3} maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-invalid={campo === 'motivo'} className={campoCls} />
         {conContraasiento && (
           <div className="mt-4">
             <label htmlFor="anular-fecha" className="mb-1 block text-sm font-medium text-slate-700">

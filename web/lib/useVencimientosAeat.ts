@@ -23,6 +23,8 @@ export interface ModeloImpuestoResumen {
   diasHastaVencimiento?: number;
   diasDesdeVencimiento?: number;
   tieneBorrador: boolean;
+  /** Si se adjuntó el justificante en PDF al marcarlo como presentado fuera de la app (ARI-11). */
+  tieneJustificante?: boolean;
   /** 'fuera-app': marcado como presentado fuera de la app (gestoría, sede...). */
   origen?: 'autorrelleno' | 'manual-mixto' | 'fuera-app' | null;
   rellenoManual?: boolean;

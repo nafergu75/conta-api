@@ -148,6 +148,11 @@ export default function AsientoDetailPage() {
   const cerrarAnular = () => setAnular({ abierto: false, cargando: false, pedirFecha: false, fecha: '', motivo: '', error: '' });
 
   const handleAnular = async () => {
+    // MC-07: el servidor exige el motivo de la anulación.
+    if (!anular.motivo.trim()) {
+      setAnular((s) => ({ ...s, error: 'Indica el motivo de la anulación.' }));
+      return;
+    }
     if (anular.pedirFecha && !anular.fecha) {
       setAnular((s) => ({ ...s, error: 'Elige la fecha del contraasiento.' }));
       return;
@@ -158,7 +163,7 @@ export default function AsientoDetailPage() {
         method: 'POST',
         body: JSON.stringify({
           ...(anular.pedirFecha ? { fecha: anular.fecha } : {}),
-          ...(anular.motivo.trim() ? { motivo: anular.motivo.trim() } : {}),
+          motivo: anular.motivo.trim(),
         }),
       });
       cerrarAnular();
@@ -493,10 +498,13 @@ export default function AsientoDetailPage() {
             )}
             <div>
               <label htmlFor="anular-motivo" className="mb-1 block font-medium text-slate-700">
-                Motivo (opcional)
+                Motivo
               </label>
               <input
                 id="anular-motivo"
+                required
+                maxLength={500}
+                aria-required="true"
                 value={anular.motivo}
                 onChange={(e) => setAnular((s) => ({ ...s, motivo: e.target.value }))}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"

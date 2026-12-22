@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ListNumbers, X } from '@phosphor-icons/react';
 import { ApiError } from '@/lib/api';
 import { ANIO_GESTORIA, codigoDelError, RUTA_ARRANQUE } from '@/lib/arranque';
+import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 
 /** Código del 409 que da el servidor antes del primer cliente o proveedor sin el plan de la gestoría. */
 export const CODIGO_PLAN_ANTERIOR = 'PLAN_ANTERIOR_PENDIENTE';
@@ -51,6 +52,7 @@ export function useAvisoPlanAnterior(): {
   const resolver = useRef<((r: 'seguir' | 'traer' | 'cerrar') => void) | null>(null);
   const cajaRef = useRef<HTMLDivElement>(null);
   const estaAbierto = !!abierto;
+  const traerRef = useFocoAlAbrir<HTMLButtonElement>(estaAbierto);
 
   useEffect(() => {
     if (!estaAbierto) return;
@@ -147,8 +149,8 @@ export function useAvisoPlanAnterior(): {
         </p>
         <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
           <button
+            ref={traerRef}
             type="button"
-            autoFocus
             onClick={() => responder('traer')}
             className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
           >

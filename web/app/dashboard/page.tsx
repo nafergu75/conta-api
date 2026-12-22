@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Info, Plus, Receipt, Sparkle } from '@phosphor-icons/react';
+import { Info, Plus, Receipt, Sparkle } from '@phosphor-icons/react';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { anioEspana, mesEspana, nombreTrimestre } from '@/lib/anios';
@@ -309,15 +309,6 @@ export default function DashboardPage() {
       <header className="sticky top-0 z-40 h-16 bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 md:px-8 h-full flex items-center justify-between gap-3">
           <div className="flex items-center gap-4 min-w-0">
-            <Link
-              href="/"
-              className="flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors shrink-0"
-            >
-              <ArrowLeft size={16} aria-hidden="true" /> Web
-            </Link>
-            <span className="text-slate-300" aria-hidden="true">
-              |
-            </span>
             <h1 className="font-semibold text-slate-900 truncate">Resumen</h1>
           </div>
           <div className="flex items-center gap-3">

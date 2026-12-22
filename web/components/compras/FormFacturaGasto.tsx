@@ -32,6 +32,7 @@ import {
 } from '@/lib/compras';
 import { bloqueParaEnviar, type EstadoRectificacion, faltaEnBloque, type LineaCuerpo, signoDe } from '@/lib/rectificativasGasto';
 import { AYUDA_IVA_DEDUCIBLE, enviaPorcentajeDeducible } from '@/lib/ivaDeducibleGasto';
+import { monedaParaEnviar, monedasDelFormulario } from '@/lib/monedaAviso';
 import BloqueRectificacion, { LineasOriginal } from './BloqueRectificacion';
 import { CONCEPTOS } from './disenoConceptos';
 
@@ -385,6 +386,8 @@ export default function FormFacturaGasto({
   const catalogo = useCuentasLinea('gasto');
   const puedeCrearCuenta = tieneAlgunPermiso(getUser(), ['compras:write', 'contabilidad:write']);
   const [totalDocumento, setTotalDocumento] = useState(numeroATexto(inicial?.totalDocumento));
+  // MC-11: moneda en la que viene la factura. No se guarda: solo hace que el servidor avise si no es la de la contabilidad.
+  const [moneda, setMoneda] = useState(monedaCuenta);
 
   const [guardando, setGuardando] = useState(false);
   const avisoPlan = useAvisoPlanAnterior();
@@ -417,6 +420,7 @@ export default function FormFacturaGasto({
   // Al corregir una factura normal no se ofrece (no se puede convertir en DUA).
   const puedeDua = modo === 'editar' ? !!inicial?.importacionDua : !rect && modo !== 'lector' && !empresaExtranjera;
   const esDua = puedeDua && dua;
+  const conMoneda = modo !== 'lector' && !esDua;
   // VFIS-N1: con el diferimiento del IVA de importación la app no registra DUAs
   // (aún no prepara la casilla [77] del 303). Se avisa antes de rellenarlo; el servidor da 422.
   const bloqueoDua = bloqueoDuaPorDiferimiento(useDifiereIvaImportacion());
@@ -875,6 +879,7 @@ export default function FormFacturaGasto({
       // Igual: null = el 21 % (y lo quita si el proveedor ya no es de la UE).
       ...(rect ? {} : { tipoIvaIntra: esIntra ? tipoIvaIntra : null }),
       ...(modo === 'lector' && Number.isFinite(totalDoc) ? { totalDocumento: totalDoc } : {}),
+      ...(conMoneda ? monedaParaEnviar(moneda, monedaCuenta) : {}),
       ...(extra ?? {}),
       // Por sustitucion, las lineas son las de la factura corregida (el servidor calcula la diferencia).
       ...(rect ? { rectificativa: bloqueParaEnviar(rect, { lineasCorregidas: sustitucion ? lineasCuerpo : undefined, abono: esAbono, confirmaRectificar303: opciones.confirmar303 }) } : {}),
@@ -1579,6 +1584,27 @@ export default function FormFacturaGasto({
             )}
           </div>
         )}
+        {conMoneda && (
+          <div className="mt-4 max-w-sm ml-auto">
+            <label htmlFor="fg-moneda" className={etiqueta}>
+              Moneda de la factura
+            </label>
+            <select id="fg-moneda" value={moneda} onChange={(e) => setMoneda(e.target.value)} {...marca('moneda')} className={campoBase}>
+              {monedasDelFormulario(monedaCuenta).map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            {moneda !== monedaCuenta ? (
+              <p className="mt-1 text-xs text-amber-700">
+                La contabilidad va en {monedaCuenta} y la app no calcula diferencias de cambio: escribe los importes ya pasados a {monedaCuenta} al cambio de la fecha de la factura.
+              </p>
+            ) : (
+              <p className={ayuda}>Si la factura viene en otra moneda, elígela: se registra igual, con un aviso.</p>
+            )}
+          </div>
+        )}
       </section>
 
       {/* 4. Observaciones */}
@@ -1980,6 +2006,7 @@ const ID_CAMPO: Record<string, string> = {
   cuentaGasto: 'fg-cuenta',
   observaciones: 'fg-obs',
   totalDocumento: 'fg-totaldoc',
+  moneda: 'fg-moneda',
 };
 
 const ID_LINEA: Record<string, string> = {

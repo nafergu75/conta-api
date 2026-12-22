@@ -2,11 +2,8 @@
 
 import { useState } from 'react';
 import { Download, X } from '@phosphor-icons/react';
-import { getToken } from '@/lib/auth';
-import { errorDeRespuesta } from '@/lib/api';
+import { apiFetchBlob } from '@/lib/api';
 import { hoyIso } from '@/lib/anios';
-
-const API = '/api/conta';
 
 interface ExportSupplierModalProps {
   supplierId: string;
@@ -46,14 +43,9 @@ export function ExportSupplierModal({
         ...(incluirCuentas && { incluirCuentasBancarias: 'true' }),
       });
 
-      const res = await fetch(`${API}/companies/${companyId}/proveedores/${supplierId}/export?${params}`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-
-      if (!res.ok) throw await errorDeRespuesta(res);
+      const blob = await apiFetchBlob(`/companies/${companyId}/proveedores/${supplierId}/export?${params}`);
 
       // Descargar archivo
-      const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

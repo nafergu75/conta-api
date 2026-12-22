@@ -198,9 +198,9 @@ export default function BloqueRectificacion({ valor: e, onCambio, proveedorId, e
           </label>
           <label className={opcion(e.tipo === 'S')}>
             <input type="radio" name="fr-tipo" checked={e.tipo === 'S'} onChange={() => elegirTipo('S')} className="mt-0.5 accent-emerald-600" />
-            <span>
-              <span className="font-medium">Por sustitución</span>
-              <span className="block text-xs text-slate-500">Trae la factura corregida entera: la app calcula la diferencia con la original.</span>
+            <span className="font-medium">
+              Por sustitución
+              <span className="font-normal block text-xs text-slate-500">Trae la factura corregida entera: la app calcula la diferencia con la original.</span>
             </span>
           </label>
         </div>
@@ -289,9 +289,9 @@ export default function BloqueRectificacion({ valor: e, onCambio, proveedorId, e
             </label>
             <label className={opcion(e.que === 'periodo')}>
               <input type="radio" name="fr-que" checked={e.que === 'periodo'} onChange={() => cambiar({ que: 'periodo' })} className="mt-0.5 accent-emerald-600" />
-              <span>
-                <span className="font-medium">Un periodo</span>
-                <span className="block text-xs text-slate-500">Rappel o descuento por volumen sobre las compras de unas fechas.</span>
+              <span className="font-medium">
+                Un periodo
+                <span className="font-normal block text-xs text-slate-500">Rappel o descuento por volumen sobre las compras de unas fechas.</span>
               </span>
             </label>
           </div>
@@ -466,16 +466,16 @@ export default function BloqueRectificacion({ valor: e, onCambio, proveedorId, e
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label className={opcion(e.yaPagada === true)}>
               <input type="radio" name="fr-yapagada" checked={e.yaPagada === true} onChange={() => cambiar({ yaPagada: true })} className="mt-0.5 accent-emerald-600" />
-              <span>
-                <span className="font-medium">Sí, queda a mi favor</span>
-                <span className="block text-xs text-slate-500">El proveedor te lo devolverá o lo descontará de otra factura.</span>
+              <span className="font-medium">
+                Sí, queda a mi favor
+                <span className="font-normal block text-xs text-slate-500">El proveedor te lo devolverá o lo descontará de otra factura.</span>
               </span>
             </label>
             <label className={opcion(e.yaPagada === false)}>
               <input type="radio" name="fr-yapagada" checked={e.yaPagada === false} onChange={() => cambiar({ yaPagada: false })} className="mt-0.5 accent-emerald-600" />
-              <span>
-                <span className="font-medium">No, se descuenta de lo que le debo</span>
-                <span className="block text-xs text-slate-500">Le pagarás esa factura con el abono ya restado.</span>
+              <span className="font-medium">
+                No, se descuenta de lo que le debo
+                <span className="font-normal block text-xs text-slate-500">Le pagarás esa factura con el abono ya restado.</span>
               </span>
             </label>
           </div>

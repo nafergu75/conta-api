@@ -13,6 +13,9 @@ interface CuentaBancaria {
   estado: string;
 }
 
+/** El servidor devuelve como mucho estos movimientos, los más recientes (CAL-13). */
+const TOPE_MOVIMIENTOS = 1000;
+
 interface Movimiento {
   id: string;
   fecha: string;
@@ -207,6 +210,13 @@ function ConciliacionPageInner() {
               </div>
             )}
           </div>
+
+          {selectedCuenta && !loading && movimientos.length >= TOPE_MOVIMIENTOS && (
+            <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+              Se muestran los {TOPE_MOVIMIENTOS.toLocaleString('es-ES')} movimientos más recientes. Los anteriores no
+              aparecen en esta lista.
+            </p>
+          )}
 
           {selectedCuenta && (
             <TablaMovimientos

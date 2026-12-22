@@ -2,7 +2,7 @@
 // ni anunciarlas (components/dashboard/nav.ts enseña los endpoints de cada pantalla).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +19,9 @@ const RETIRADAS = [
   /\/tax\/retentions\//,
   /['"`]\/sugerencias\//,
   /\/ocr\/status\b/,
+  // Bandeja OCR de iLovePDF (SOB-04 / SOB-09): /ocr/... y /ocr/analytics/... fuera del servidor.
+  /\/ocr\//,
+  /\/analytics\/(kpis|timeline|distribution|global)\b/,
   /['"`]\/plantillas\b/,
   /\/plan-contable\/base\b/,
 ];
@@ -37,4 +40,12 @@ test('la web no llama ni anuncia rutas retiradas del servidor', () => {
     return RETIRADAS.filter((r) => r.test(codigo)).map((r) => `${f.slice(web.length)}: ${r}`);
   });
   assert.deepEqual(usos, []);
+});
+
+test('SOB-04: la Bandeja OCR de iLovePDF ya no esta en la web', () => {
+  const quedan = ['app/dashboard/ocr', 'components/dashboard/AvisoPantallaRetirada.tsx'].filter((r) => existsSync(join(web, r)));
+  assert.deepEqual(quedan, []);
+  // lucide-react solo lo usaban esas pantallas.
+  const pkg = JSON.parse(readFileSync(join(web, 'package.json'), 'utf8'));
+  assert.equal({ ...pkg.dependencies, ...pkg.devDependencies }['lucide-react'], undefined);
 });
