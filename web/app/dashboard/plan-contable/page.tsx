@@ -7,6 +7,7 @@ import { Tooltip } from '@/app/dashboard/components/Tooltip';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import type { LongitudSubcuentas } from '@/lib/subcuentas';
+import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 
 /**
  * Plan contable de la empresa activa (ChartOfAccounts).
@@ -78,6 +79,7 @@ export default function PlanContablePage() {
   const [busqueda, setBusqueda] = useState('');
 
   const [modal, setModal] = useState<Modal | null>(null);
+  const nombreRef = useFocoAlAbrir<HTMLInputElement>(!!modal);
   const [form, setForm] = useState({ codigo: '', nombre: '', activo: true });
   const [formError, setFormError] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -439,13 +441,13 @@ export default function PlanContablePage() {
               <div>
                 <label htmlFor="sub-nombre" className="block text-sm font-medium text-gray-700 mb-2">Nombre</label>
                 <input
+                  ref={nombreRef}
                   id="sub-nombre"
                   value={form.nombre}
                   onChange={(e) => setForm({ ...form, nombre: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   placeholder="Ej.: Material de oficina"
                   disabled={guardando}
-                  autoFocus
                 />
               </div>
               {modal.modo === 'editar' && (

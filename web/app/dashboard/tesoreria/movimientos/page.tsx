@@ -6,6 +6,7 @@ import { ArrowCounterClockwise, CaretLeft, CaretRight, EyeSlash, MagnifyingGlass
 import { Tooltip } from '@/app/dashboard/components/Tooltip';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
+import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 import { aplanar, eur, type Categoria } from '../categoriasTesoreria';
 import { DesgloseModal, type MovimientoDesglose } from './DesgloseModal';
 
@@ -64,6 +65,7 @@ export default function CobrosPagosPage() {
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [sugerencia, setSugerencia] = useState<Sugerencia | null>(null);
+  const siRef = useFocoAlAbrir<HTMLButtonElement>(!!sugerencia);
   const [desglose, setDesglose] = useState<Movimiento | null>(null);
 
   useEffect(() => {
@@ -363,7 +365,7 @@ export default function CobrosPagosPage() {
               <button onClick={() => aceptarSugerencia(false)} className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200">
                 No
               </button>
-              <button onClick={() => aceptarSugerencia(true)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700" autoFocus>
+              <button ref={siRef} onClick={() => aceptarSugerencia(true)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
                 Sí, asignar
               </button>
             </div>

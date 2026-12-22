@@ -27,6 +27,7 @@ import { errorTamanoSubida } from '@/lib/limiteSubida';
 import { DatosMemoria } from './DatosMemoria';
 import { TEXTO_CONFIRMAR_FORZAR, puedeForzarLista } from '@/lib/cuentasAnuales';
 import { cuerpoFechasCuentas, tituloDeposito } from '@/lib/fechasCuentas';
+import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 
 /**
  * Registro Mercantil: legalizacion de libros (4 meses desde el cierre) y
@@ -943,6 +944,7 @@ function DialogoRegistro({
   };
 
   const conDatosPresentacion = dialogo.tipo === 'presentarCuentas' || dialogo.tipo === 'presentarExpediente';
+  const entradaRef = useFocoAlAbrir<HTMLInputElement>(conDatosPresentacion);
   const campo = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500';
 
   return (
@@ -958,7 +960,7 @@ function DialogoRegistro({
             <p className="text-sm text-slate-600">Datos del justificante que te da sede.registradores.org al presentar.</p>
             <div>
               <label htmlFor="d-entrada" className="block text-sm font-medium text-slate-700">Número de entrada</label>
-              <input id="d-entrada" value={entrada} onChange={(e) => setEntrada(e.target.value)} className={`${campo} font-mono`} autoFocus />
+              <input ref={entradaRef} id="d-entrada" value={entrada} onChange={(e) => setEntrada(e.target.value)} className={`${campo} font-mono`} />
             </div>
             <div>
               <label htmlFor="d-csv" className="block text-sm font-medium text-slate-700">CSV del justificante <span className="font-normal text-slate-500">(opcional)</span></label>

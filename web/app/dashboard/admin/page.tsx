@@ -38,6 +38,7 @@ import ContrasenaProvisional from '@/components/admin/ContrasenaProvisional';
 import RedSeguridadVerifactu from '@/components/admin/RedSeguridadVerifactu';
 import { claseCampo, esPaisEspana } from '@/lib/configuracion';
 import { anioEspana } from '@/lib/anios';
+import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 import { RUTA_CONFIG_VERIFACTU } from '@/lib/verifactu';
 import {
   BotonAjustar,
@@ -735,6 +736,8 @@ function ModalEmpresaPruebas({
   const [creando, setCreando] = useState(false);
   const [error, setError] = useState('');
   const [creada, setCreada] = useState<EmpresaAdmin | null>(null);
+  const entrarRef = useFocoAlAbrir<HTMLButtonElement>(!!creada);
+  const cancelarRef = useFocoAlAbrir<HTMLButtonElement>(!creada);
 
   const cerrar = () => {
     if (!creando) onClose();
@@ -782,7 +785,7 @@ function ModalEmpresaPruebas({
             <button type="button" onClick={onClose} className={BOTON_SECUNDARIO_ALTO}>
               Seguir en Administración
             </button>
-            <button type="button" onClick={() => entrar(creada)} className={BOTON_PRIMARIO} autoFocus>
+            <button ref={entrarRef} type="button" onClick={() => entrar(creada)} className={BOTON_PRIMARIO}>
               Entrar y subir el certificado <ArrowRight size={16} aria-hidden />
             </button>
           </div>
@@ -816,7 +819,7 @@ function ModalEmpresaPruebas({
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {/* El foco entra en la ventana por lo seguro: «Cancelar». */}
-          <button type="button" onClick={cerrar} disabled={creando} className={BOTON_SECUNDARIO_ALTO} autoFocus>
+          <button ref={cancelarRef} type="button" onClick={cerrar} disabled={creando} className={BOTON_SECUNDARIO_ALTO}>
             Cancelar
           </button>
           <button type="button" onClick={crear} disabled={creando} aria-busy={creando || undefined} className={BOTON_PRIMARIO}>
@@ -865,6 +868,7 @@ function ModalNuevaEmpresa({
   const [error, setError] = useState('');
   const [errores, setErrores] = useState<ErroresAlta>({});
   const [creada, setCreada] = useState<EmpresaAdmin | null>(null);
+  const entrarRef = useFocoAlAbrir<HTMLButtonElement>(!!creada);
   // Campo al que llevar el foco cuando ya este pintado (y habilitado) el error.
   const [foco, setFoco] = useState<string | null>('denominacion');
 
@@ -975,7 +979,7 @@ function ModalNuevaEmpresa({
             <button type="button" onClick={onClose} className={BOTON_SECUNDARIO_ALTO}>
               Seguir en Administración
             </button>
-            <button type="button" onClick={() => onEntrar(creada, '/dashboard/configuracion')} className={BOTON_PRIMARIO} autoFocus>
+            <button ref={entrarRef} type="button" onClick={() => onEntrar(creada, '/dashboard/configuracion')} className={BOTON_PRIMARIO}>
               Entrar y configurarla <ArrowRight size={16} />
             </button>
           </div>
@@ -1115,6 +1119,7 @@ function ModalNuevoUsuario({
   const [error, setError] = useState('');
   // La contrasena provisional vive SOLO aqui: ni en el navegador ni en la URL.
   const [creado, setCreado] = useState<{ email: string; contrasena?: string; acceso?: string } | null>(null);
+  const emailRef = useFocoAlAbrir<HTMLInputElement>(!creado);
 
   const empresa = empresas.find((e) => e.id === companyId);
   const puedeAjustar = !!catalogo && !!companyId && !esAdministrador(rol);
@@ -1199,6 +1204,7 @@ function ModalNuevoUsuario({
             Email *
           </label>
           <input
+            ref={emailRef}
             id="usuario-email"
             type="email"
             required
@@ -1206,7 +1212,6 @@ function ModalNuevoUsuario({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={CLASE_INPUT}
-            autoFocus
           />
           <p className="text-xs text-slate-500">
             La contraseña la crea la aplicación y la verás una sola vez al terminar. Es provisional: al entrar tendrá que poner una suya.
