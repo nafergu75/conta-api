@@ -114,7 +114,7 @@ export default function DashboardLayout({
         <div className="sticky top-0 max-h-[100dvh] overflow-y-auto">
           <div className="h-16 flex items-center px-6 border-b border-slate-200">
             <Link
-              href="/"
+              href="/dashboard"
               className="flex items-center gap-2 font-semibold text-slate-900"
             >
               <span className="w-7 h-7 bg-accent-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">

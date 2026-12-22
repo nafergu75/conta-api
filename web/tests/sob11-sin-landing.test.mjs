@@ -55,3 +55,13 @@ test('el Footer (y el resto de la app) no enlaza a github.com ni usa href="#"', 
   );
   assert.deepEqual(malos.map((f) => path.relative(web, f)), []);
 });
+
+// Revision SOB-11: "/" ahora redirige a /login y /login no reenvia al panel
+// a quien ya tiene sesion. Un enlace a "/" dentro de la app saca al usuario
+// a la pantalla de login (o la recarga dando un rodeo).
+test('ningun fichero de app/ ni de components/ enlaza a "/"', () => {
+  const malos = [...ficherosTsx(path.join(web, 'app')), ...ficherosTsx(path.join(web, 'components'))].filter((f) =>
+    /href=(["']\/["']|\{\s*["'`]\/["'`]\s*\})/.test(readFileSync(f, 'utf8')),
+  );
+  assert.deepEqual(malos.map((f) => path.relative(web, f)), []);
+});
