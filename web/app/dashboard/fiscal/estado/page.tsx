@@ -4,13 +4,14 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Calendar, CheckCircle, Clock, WarningCircle } from '@phosphor-icons/react';
-import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { ApiError, apiDownload, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { anioDeTexto, hoyIso } from '@/lib/anios';
 import { enlaceModelo, textoPeriodoModelo, trimestreAPresentar } from '@/lib/aeatCalendar';
 import { useAniosEmpresa, useElegido } from '@/lib/useAniosEmpresa';
 import { leerModelosImpuesto, useVencimientosAeat, type ModeloImpuestoResumen } from '@/lib/useVencimientosAeat';
 import { textoDomiciliacion } from '@/lib/domiciliacion';
+import { nombreDescargaJustificante, problemaJustificante } from '@/lib/justificanteFueraApp';
 import SelectorAnio from '@/components/SelectorAnio';
 import { AlertCard } from '@/components/dashboard/AlertCard';
 import { ConfirmationModal } from '@/components/dashboard/ConfirmationModal';
@@ -22,7 +23,9 @@ import { ConfirmationModal } from '@/components/dashboard/ConfirmationModal';
  *
  * Lo que presentó otro (la gestoría, antes de usar la app) se marca como
  * «presentado fuera de la app», uno a uno o todo lo terminado del ejercicio.
- * Se puede deshacer. Ver: impuestos:read; marcar: impuestos:write.
+ * Al marcar uno se puede adjuntar, si se quiere, el justificante en PDF
+ * (ARI-11) y descargarlo después. Se puede deshacer. Ver: impuestos:read;
+ * marcar: impuestos:write.
  */
 
 const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -53,6 +56,9 @@ function EstadoFiscal() {
   const [confirmar, setConfirmar] = useState<Confirmar>(null);
   const [ocupado, setOcupado] = useState(false);
   const [puedeMarcar, setPuedeMarcar] = useState(false);
+  // Justificante opcional del modelo que se va a marcar (ARI-11).
+  const [justificante, setJustificante] = useState<File | null>(null);
+  const [errorJustificante, setErrorJustificante] = useState('');
   const { vencimientos, vencidosPorAnio } = useVencimientosAeat(6);
 
   useEffect(() => {
@@ -91,18 +97,50 @@ function EstadoFiscal() {
   // El servidor marca solo los periodos ya terminados; los que siguen en curso se quedan como están.
   const puedeMarcarEjercicio = puedeMarcar && ejercicio <= actual && pendientes.length > 0;
 
+  const cerrarConfirmar = () => {
+    setConfirmar(null);
+    setJustificante(null);
+    setErrorJustificante('');
+  };
+
+  const elegirJustificante = (f: File | null) => {
+    const problema = f ? problemaJustificante(f) : null;
+    setErrorJustificante(problema ?? '');
+    setJustificante(problema ? null : f);
+  };
+
   const marcarModelo = async (m: ModeloImpuestoResumen) => {
+    if (errorJustificante) return;
     setOcupado(true);
     setAviso(null);
     try {
-      await apiFetch(companyPath(`/impuestos/modelos/${encodeURIComponent(m.id)}/presentado-fuera-app`), { method: 'POST', body: '{}' });
-      setAviso({ ok: true, texto: `Modelo ${m.codigo} (${textoPeriodoModelo(m.ejercicio, m.periodo)}) marcado como presentado fuera de la app.` });
+      // Con justificante, multipart (campo "justificante"); sin él, como siempre.
+      let body: BodyInit = '{}';
+      if (justificante) {
+        const fd = new FormData();
+        fd.append('justificante', justificante, justificante.name);
+        body = fd;
+      }
+      await apiFetch(companyPath(`/impuestos/modelos/${encodeURIComponent(m.id)}/presentado-fuera-app`), { method: 'POST', body });
+      setAviso({
+        ok: true,
+        texto: `Modelo ${m.codigo} (${textoPeriodoModelo(m.ejercicio, m.periodo)}) marcado como presentado fuera de la app${justificante ? ', con su justificante' : ''}.`,
+      });
       await cargar();
     } catch (e) {
       setAviso({ ok: false, texto: errorMessage(e) });
     } finally {
       setOcupado(false);
-      setConfirmar(null);
+      cerrarConfirmar();
+    }
+  };
+
+  const descargarJustificante = async (m: ModeloImpuestoResumen) => {
+    setAviso(null);
+    try {
+      await apiDownload(companyPath(`/impuestos/modelos/${encodeURIComponent(m.id)}/justificante`), nombreDescargaJustificante(m));
+    } catch (e) {
+      setAviso({ ok: false, texto: errorMessage(e) });
     }
   };
 
@@ -166,6 +204,15 @@ function EstadoFiscal() {
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             Ya lo presenté fuera de la app
+          </button>
+        )}
+        {fueraApp && m.tieneJustificante && (
+          <button
+            type="button"
+            onClick={() => descargarJustificante(m)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Ver justificante
           </button>
         )}
         {puedeMarcar && fueraApp && (
@@ -282,10 +329,34 @@ function EstadoFiscal() {
             ? 'Úsalo si este modelo lo presentó otra persona (tu gestoría, por ejemplo) o lo presentaste en la sede de la AEAT sin la app. Deja de salir como pendiente. Se puede deshacer.'
             : `Se marcan como presentados todos los modelos de ${ejercicio} cuyo periodo ya ha terminado y que siguen sin presentar, también los de antes de empezar a usar la app. Úsalo con un año que llevó otra persona. Cada uno se puede deshacer después.`
         }
+        details={
+          confirmar?.tipo === 'modelo' ? (
+            <div>
+              <label htmlFor="justificante-fuera-app" className="block font-medium text-slate-800">
+                Justificante en PDF (opcional)
+              </label>
+              <p className="mt-1 text-xs text-slate-500">Si lo tienes, adjúntalo para poder consultarlo después. Hasta 4 MB.</p>
+              <input
+                id="justificante-fuera-app"
+                type="file"
+                accept="application/pdf,.pdf"
+                disabled={ocupado}
+                onChange={(e) => elegirJustificante(e.target.files?.[0] ?? null)}
+                aria-describedby={errorJustificante ? 'justificante-fuera-app-error' : undefined}
+                className="mt-2 block w-full text-xs text-slate-700"
+              />
+              {errorJustificante && (
+                <p id="justificante-fuera-app-error" role="alert" className="mt-1 text-xs text-red-700">
+                  {errorJustificante}
+                </p>
+              )}
+            </div>
+          ) : undefined
+        }
         confirmLabel="Sí, marcar como presentado"
         isLoading={ocupado}
         onConfirm={() => (confirmar?.tipo === 'modelo' ? marcarModelo(confirmar.modelo) : marcarEjercicio())}
-        onCancel={() => setConfirmar(null)}
+        onCancel={cerrarConfirmar}
       />
     </div>
   );
