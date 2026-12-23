@@ -30,11 +30,11 @@
     "recharts": "^3.9.2"
   },
   "devDependencies": {
-    "@playwright/test": "^1.40.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^20.10.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "autoprefixer": "^10.4.19",
+    "autoprefixer": "^10.7.1",
     "eslint": "^8.57.1",
     "eslint-config-next": "15.5.31",
     "postcss": "^8.5.35",
