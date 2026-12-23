@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { UploadExtractoForm } from '../components/UploadExtractoForm';
 
@@ -47,10 +48,10 @@ export default function ExtractosPage() {
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center">
           <p className="text-sm text-amber-900">
             No hay cuentas bancarias activas. Primero debes crear una cuenta en la sección de
-            <a href="/dashboard/tesoreria/cuentas" className="font-medium underline">
+            <Link href="/dashboard/tesoreria/cuentas" className="font-medium underline">
               {' '}
               Cuentas Bancarias
-            </a>
+            </Link>
             .
           </p>
         </div>
