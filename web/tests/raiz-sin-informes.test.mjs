@@ -20,8 +20,7 @@ const PERMITIDOS_RAIZ = new Set(['.env.example', '.gitignore', 'README.md']);
 const CARPETAS_RAIZ = new Set(['.github', 'web']);
 
 const PERMITIDOS_WEB = new Set([
-  '.eslintignore',
-  '.eslintrc.json',
+  'eslint.config.mjs',
   'next-env.d.ts',
   'next.config.mjs',
   'package-lock.json',

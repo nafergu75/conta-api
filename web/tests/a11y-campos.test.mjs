@@ -10,6 +10,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { ESLint, Linter } = require('eslint');
+const { FlatCompat } = require('@eslint/eslintrc');
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Ficheros señalados por la auditoría (CAL-18).
@@ -91,18 +92,25 @@ const reglaCampoSinNombre = {
 
 test('los campos señalados y los de facturas, compras y cierre tienen nombre accesible (no basta el placeholder)', () => {
   const linter = new Linter();
-  linter.defineParser('ts', require('@typescript-eslint/parser'));
-  linter.defineRule('campo-sin-nombre', reglaCampoSinNombre);
+  const config = [
+    {
+      files: ['**/*.ts', '**/*.tsx'],
+      languageOptions: {
+        parser: require('@typescript-eslint/parser'),
+        ecmaVersion: 'latest',
+        sourceType: 'module',
+        parserOptions: { ecmaFeatures: { jsx: true } },
+      },
+      plugins: { local: { rules: { 'campo-sin-nombre': reglaCampoSinNombre } } },
+      rules: { 'local/campo-sin-nombre': 'error' },
+    },
+  ];
   const fallos = [];
   for (const rel of [...SENALADOS, ...FORMULARIOS]) {
     const codigo = readFileSync(path.join(raiz, rel), 'utf8');
     const mensajes = linter.verify(
       codigo,
-      {
-        parser: 'ts',
-        parserOptions: { ecmaVersion: 'latest', sourceType: 'module', ecmaFeatures: { jsx: true } },
-        rules: { 'campo-sin-nombre': 'error' },
-      },
+      config,
       { filename: rel, allowInlineConfig: false },
     );
     for (const m of mensajes) fallos.push(`${rel}:${m.line} ${m.message}`);
@@ -110,21 +118,23 @@ test('los campos señalados y los de facturas, compras y cierre tienen nombre ac
   assert.deepEqual(fallos, []);
 });
 
-// jsx-a11y/recommended sobre la configuración del proyecto. Se aplica aquí y no en
-// .eslintrc.json porque ese fichero está protegido; si se activa allí, esto sigue valiendo.
+// jsx-a11y/recommended sobre la configuración del proyecto (eslint.config.mjs), con
+// opciones más estrictas en label-has-associated-control.
 // - label-has-associated-control: profundidad 4 (texto en <span><span>) y los
 //   componentes propios que pintan un campo.
 // - no-autofocus queda fuera: el foco inicial de diálogos y buscadores es deliberado.
-const A11Y = {
-  extends: ['plugin:jsx-a11y/recommended'],
-  rules: {
-    'jsx-a11y/label-has-associated-control': [
-      'error',
-      { assert: 'either', depth: 4, controlComponents: ['SelectAnio', 'BuscadorTercero'] },
-    ],
-    'jsx-a11y/no-autofocus': 'off',
+const A11Y = [
+  ...new FlatCompat({ baseDirectory: raiz }).extends('plugin:jsx-a11y/recommended'),
+  {
+    rules: {
+      'jsx-a11y/label-has-associated-control': [
+        'error',
+        { assert: 'either', depth: 4, controlComponents: ['SelectAnio', 'BuscadorTercero'] },
+      ],
+      'jsx-a11y/no-autofocus': 'off',
+    },
   },
-};
+];
 
 test('jsx-a11y/recommended no da errores en app, components y lib', async () => {
   const eslint = new ESLint({ cwd: raiz, overrideConfig: A11Y });

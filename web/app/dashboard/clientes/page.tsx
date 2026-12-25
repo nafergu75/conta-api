@@ -43,7 +43,6 @@ export default function ClientesPage() {
     } catch {
       // Sin acceso a la URL: se abre con el boton.
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadClientes = useCallback(async () => {
