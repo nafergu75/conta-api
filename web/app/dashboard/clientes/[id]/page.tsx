@@ -130,7 +130,7 @@ export default function ClienteDetailPage() {
   }, [clienteId, selectedYear, selectedPeriod]);
 
   const formatCurrency = (n: number) =>
-    n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+    n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true });
   // AAAA-MM-DD -> DD/MM/AAAA, sin Date (no cambia con la hora del navegador).
   const formatDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 

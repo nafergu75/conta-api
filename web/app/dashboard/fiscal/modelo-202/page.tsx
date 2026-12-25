@@ -242,7 +242,7 @@ function Modelo202() {
                   {b.opciones.complementaria && (
                     <p className="text-sm text-slate-600">
                       Complementaria de la presentada con el justificante <span className="font-mono">{b.opciones.justificanteAnterior}</span>: la casilla [02] lleva lo ya ingresado (
-                      {(b.opciones.resultadoAnterior ?? 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}).
+                      {(b.opciones.resultadoAnterior ?? 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true })}).
                     </p>
                   )}
                   <div className="flex items-center gap-3">

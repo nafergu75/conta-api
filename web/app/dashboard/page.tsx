@@ -181,7 +181,7 @@ export default function DashboardPage() {
     abrirGastos: boolean;
     verifactu: boolean;
   } | null>(null);
-  // Plazos de la AEAT del servidor (día hábil, ajustes fiscales); sin permiso de impuestos, el calendario general.
+  // Plazos de la AEAT del servidor (día hábil, ajustes fiscales); si no se pueden leer, el calendario general.
   const { vencimientos: vencimientosAeat, mas: masVencimientos, vencidos: vencidosAeat, vencidosPorAnio } = useVencimientosAeat(4, !!acceso?.aeat);
   // Los años con vencidos, del más antiguo al más reciente (cada uno enlaza a Estado fiscal en ese año).
   const aniosVencidos = Object.keys(vencidosPorAnio)
@@ -210,7 +210,8 @@ export default function DashboardPage() {
     setAcceso({
       // Mismos permisos que piden las rutas del servidor.
       cobros: tieneAlgunPermiso(user, ['ventas:read', 'contabilidad:read']),
-      aeat: tieneAlgunPermiso(user, ['impuestos:read', 'contabilidad:read']),
+      // Plazos de la AEAT: cada uno abre su modelo, y esas pantallas piden impuestos:read.
+      aeat: tieneAlgunPermiso(user, ['impuestos:read']),
       // Aviso de la contabilidad del año anterior (GET /arranque/aviso pide contabilidad:read).
       arranque: tieneAlgunPermiso(user, ['contabilidad:read']),
       // Emitir una venta (POST /income-invoices) o registrar un gasto (POST /expense-invoices).

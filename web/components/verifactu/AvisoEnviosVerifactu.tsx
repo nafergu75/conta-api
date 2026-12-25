@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowClockwise, Certificate, CheckCircle, ClockCountdown, CloudWarning, ShieldWarning, WarningCircle, XCircle } from '@phosphor-icons/react';
 import { ApiError, errorMessage } from '@/lib/api';
 import { EVENTO_SESION, getUser, tieneAlgunPermiso } from '@/lib/auth';
-import { fechaHoraEspana, RUTA_CONFIG_VERIFACTU, verifactuApi, type EnviosEntorno, type EstadoEnvios } from '@/lib/verifactu';
+import { fechaHoraEspana, puedeLeerVerifactu, RUTA_CONFIG_VERIFACTU, verifactuApi, type EnviosEntorno, type EstadoEnvios } from '@/lib/verifactu';
 import { BOTON_PELIGRO } from './estilos';
 
 /** Sin incidencia, un registro que lleva más de esto sin enviarse ya merece un aviso suave. */
@@ -115,6 +115,7 @@ export default function AvisoEnviosVerifactu() {
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const leer = useCallback(() => {
+    if (!puedeLeerVerifactu()) return;
     verifactuApi
       .envios()
       .then((datos) => {

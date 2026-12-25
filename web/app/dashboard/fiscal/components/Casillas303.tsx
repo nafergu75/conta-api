@@ -32,7 +32,7 @@ const SIEMPRE = new Set(['27', '45', '46', '64', '66', '69', '71']);
 
 // Mismo formato que el resto de la app: punto de miles también en cuatro cifras (1.500,00 €).
 const eur = { format: (n: number) => formatoImporte(n, 'EUR') };
-const pct = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true });
 
 /**
  * Agrupa las casillas como en el formulario de la AEAT: por bloque (IVA

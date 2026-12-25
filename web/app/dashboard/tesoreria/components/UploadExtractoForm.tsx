@@ -36,7 +36,7 @@ interface Lectura {
 }
 
 const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
-const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true });
 const fecha = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('es-ES') : '');
 
 const NOMBRE_CAMPO: Record<string, string> = {

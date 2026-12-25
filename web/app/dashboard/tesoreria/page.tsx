@@ -27,7 +27,7 @@ export default function TesoreríaPage() {
 
   const eur = new Intl.NumberFormat('es-ES', {
     style: 'currency',
-    currency: 'EUR',
+    currency: 'EUR', useGrouping: true,
   });
 
   if (loading) {

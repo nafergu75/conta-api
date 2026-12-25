@@ -29,7 +29,7 @@ export function aplanar(arbol: Categoria[], tipo?: TipoCategoria, soloActivas = 
   return out;
 }
 
-export const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+export const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true });
 
 /** IVA contenido en un importe con IVA incluido (1.210 al 21 % -> 210). */
 export function ivaIncluido(importe: number, porcentaje: number | null | undefined): number {

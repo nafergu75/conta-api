@@ -5,6 +5,7 @@ import { ClockCountdown, WarningCircle, XCircle } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { EVENTO_SESION, getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { avisoRegistroFactura, leerRegistrosFactura, MAX_DESCRIPCION_OPERACION, type RegistrosFactura } from '@/lib/verifactuFactura';
+import { puedeLeerVerifactu } from '@/lib/verifactu';
 import { BOTON_PRINCIPAL, CAMPO } from './estilos';
 
 /**
@@ -23,6 +24,7 @@ export default function RegistroVerifactuFactura({ facturaId }: { facturaId: str
   const vivo = useRef(true);
 
   const leer = useCallback(() => {
+    if (!puedeLeerVerifactu()) return;
     apiFetch<unknown>(companyPath(`/verifactu/facturas/${encodeURIComponent(facturaId)}/registros`))
       .then((d) => {
         if (vivo.current) setDatos(leerRegistrosFactura(d));
