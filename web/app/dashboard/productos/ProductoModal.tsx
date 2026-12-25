@@ -269,7 +269,7 @@ export function ProductoModal({
           <div className="md:col-span-2">
             <label htmlFor="p-precio" className="block text-sm font-medium text-slate-700">Precio de venta (sin IVA)</label>
             <input id="p-precio" inputMode="decimal" value={f.precio} onChange={(e) => setF({ ...f, precio: e.target.value })} className={`${campo} text-right tabular-nums`} placeholder="0,00" />
-            <p className="mt-1 text-xs text-slate-500 tabular-nums">Con IVA: {precioConIva.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}</p>
+            <p className="mt-1 text-xs text-slate-500 tabular-nums">Con IVA: {precioConIva.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true })}</p>
           </div>
           <div className="md:col-span-2">
             <label htmlFor="p-compra" className="block text-sm font-medium text-slate-700">Precio de compra <span className="font-normal text-slate-500">(opcional)</span></label>

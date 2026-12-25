@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ApiError, apiFetch, companyPath } from './api';
+import { getUser, tieneAlgunPermiso } from './auth';
 
 /**
  * Red de seguridad de VERI*FACTU (lo que devuelve GET /verifactu/red-seguridad).
@@ -45,10 +46,17 @@ export interface AvisoCertificado {
 /** details.codigo del 409 que da el servidor al emitir sin VERI*FACTU activo. */
 export const CODIGO_VERIFACTU_INACTIVO = 'VERIFACTU_INACTIVO';
 
+/**
+ * El estado de VERI*FACTU de las ventas pide ventas:read. El Contable abre las
+ * facturas con contabilidad:read: no se le pide lo que el servidor le niega.
+ */
+export const puedeLeerVerifactu = (): boolean => tieneAlgunPermiso(getUser(), ['ventas:read']);
+
 /** Estado de la red para la empresa activa. null mientras carga o si no se pudo leer. */
 export function useRedSeguridad(): EstadoRedSeguridad | null {
   const [estado, setEstado] = useState<EstadoRedSeguridad | null>(null);
   useEffect(() => {
+    if (!puedeLeerVerifactu()) return;
     let vivo = true;
     apiFetch<EstadoRedSeguridad>(companyPath('/verifactu/red-seguridad'))
       .then((e) => vivo && setEstado(e))

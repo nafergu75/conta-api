@@ -36,7 +36,7 @@ const eur = (n: number) => formatoImporte(n, 'EUR');
 /** Valor legible: importes en euros, porcentajes con %, el resto tal cual. */
 export function valorLegible(c: { lon: number; valor: string | number }, id = ''): string {
   if (typeof c.valor === 'number') {
-    if (c.lon <= 5 || /porcentaje/i.test(id)) return `${c.valor.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
+    if (c.lon <= 5 || /porcentaje/i.test(id)) return `${c.valor.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })} %`;
     return eur(c.valor);
   }
   const v = String(c.valor ?? '').trim();

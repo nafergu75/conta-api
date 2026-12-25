@@ -9,8 +9,8 @@ import { ApiError, apiFetch, companyPath } from '@/lib/api';
  * fichero, mapeo de columnas, avisos y formato de importes.
  */
 
-export const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
-export const num = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true });
+export const num = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true });
 export const fechaEs = (f: string) => (f ? f.split('-').reverse().join('/') : '');
 
 export interface Columna {

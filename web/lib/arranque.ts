@@ -471,4 +471,4 @@ export function leerImporte(texto: string): number | null {
 
 /** Número para un campo de texto con coma decimal. */
 export const importeEnCampo = (n: number | null | undefined) =>
-  n === null || n === undefined ? '' : n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n === null || n === undefined ? '' : n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true });

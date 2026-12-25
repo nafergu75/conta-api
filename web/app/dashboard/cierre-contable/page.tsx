@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getToken, getCompanyId } from '@/lib/auth';
 import { apiFetch, apiFetchRaw } from '@/lib/api';
@@ -120,8 +121,8 @@ export default function CierrePage() {
   return (
     <div className="p-6 max-w-7xl mx-auto">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">Cierre Contable</h1>
-        <p className="text-gray-600 mt-2">Cierre de ejercicio y gestión de cuentas anuales</p>
+        <h1 className="text-3xl font-bold text-gray-900">Archivo de cierres</h1>
+        <p className="text-gray-600 mt-2">Documentos del cierre de cada ejercicio</p>
       </div>
 
       {error && (
@@ -130,16 +131,16 @@ export default function CierrePage() {
         </div>
       )}
 
-      {/* Ejemplos de uso */}
-      <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
-        <h3 className="font-semibold text-green-900 mb-2">📌 Flujo de Cierre</h3>
-        <ol className="text-sm text-green-800 space-y-1 list-decimal list-inside">
-          <li><strong>Ejercicio Abierto:</strong> Periodo de operación normal</li>
-          <li><strong>Validaciones:</strong> Verifica que todos los asientos estén cuadrados</li>
-          <li><strong>Cierre:</strong> Congela el período y genera asientos de cierre (si aplica)</li>
-          <li><strong>Archivos:</strong> Sube balance, P&L, y memoria del ejercicio</li>
-          <li><strong>Auditado:</strong> Cierre final, ejercicio no modificable</li>
-        </ol>
+      {/* El ejercicio no se cierra aquí: esta pantalla solo guarda los documentos. */}
+      <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6 text-sm text-green-800">
+        <p>
+          Aquí se guardan los documentos de cada cierre: balance, cuenta de resultados y memoria. El ejercicio no se cierra solo ni
+          desde esta pantalla: se cierra en{' '}
+          <Link href="/dashboard/contabilidad/cierre-ejercicio" className="font-medium underline">
+            Cierre y traspaso de saldos
+          </Link>
+          , que regulariza, hace el asiento de cierre y abre el año siguiente.
+        </p>
       </div>
 
       {/* Tabla de cierres */}
@@ -148,7 +149,7 @@ export default function CierrePage() {
           <div className="p-8 text-center text-gray-500">Cargando ejercicios...</div>
         ) : cierres.length === 0 ? (
           <div className="p-8 text-center text-gray-500">
-            No hay ejercicios. El sistema gestiona automáticamente los períodos contables.
+            Todavía no hay cierres archivados.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -380,15 +381,6 @@ export default function CierrePage() {
           </div>
         </div>
       )}
-
-      {/* Información de ayuda */}
-      <div className="mt-6 p-4 bg-purple-50 border border-purple-200 rounded-lg text-sm text-purple-700">
-        <p>
-          <strong>Ciclo contable:</strong> Los ejercicios se cierran automáticamente al final del año.
-          Durante el cierre se ejecutan asientos de cierre automáticos y se bloquea la modificación
-          de transacciones del período.
-        </p>
-      </div>
     </div>
   );
 }

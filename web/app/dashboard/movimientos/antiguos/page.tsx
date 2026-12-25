@@ -29,7 +29,7 @@ interface Movement {
 }
 
 const eur = (n: number) =>
-  n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+  n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true });
 
 const statusStyles: Record<string, string> = {
   approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',

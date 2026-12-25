@@ -12,7 +12,7 @@ import { familiasPlanas, ProductoModal, type Familia, type Producto } from './Pr
  * lineas de las facturas sin teclear descripcion, precio ni IVA.
  */
 
-const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true });
 type Pestana = 'productos' | 'familias' | 'importar';
 
 export default function ProductosPage() {

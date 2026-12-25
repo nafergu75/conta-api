@@ -74,7 +74,7 @@ interface Seleccion {
 
 type Pestana = 'ventas' | 'gastos';
 
-const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true });
 const fechaEs = (f: string) => (/^\d{4}-\d{2}-\d{2}/.test(f) ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : f);
 const NOMBRE_T = ['', 'Enero – marzo', 'Abril – junio', 'Julio – septiembre', 'Octubre – diciembre'];
 
