@@ -15,6 +15,7 @@
  *
  * Fechas como texto AAAA-MM-DD; el día de hoy, el de España.
  */
+import { cortarPlazos } from './cortarPlazos';
 import { hoyIso } from './anios';
 
 export interface VencimientoAeat {
@@ -150,27 +151,30 @@ export function textoPeriodoModelo(ejercicio: number, periodo: string): string {
 
 /**
  * Los próximos `n` plazos generales desde `hoy` (incluido), ordenados por
- * fecha. Nunca de un ejercicio anterior a `primero`: a una empresa que empieza
+ * fecha y sin partir un día (ver cortarPlazos); `mas`, los que quedan. Nunca de un ejercicio anterior a `primero`: a una empresa que empieza
  * en 2027 le salen ya los del 1T de 2027 aunque hoy sea 2026.
  */
-export function proximosVencimientos(hoy: string = hoyIso(), n = 4, primero?: number): VencimientoAeat[] {
+export function proximosVencimientos(hoy: string = hoyIso(), n = 4, primero?: number): { visibles: VencimientoAeat[]; mas: number } {
   const anio = Number(hoy.slice(0, 4));
   const desde = Math.max(anio - 1, primero ?? anio - 1);
   const plazos: Plazo[] = [];
   for (let a = desde; a <= Math.max(anio, desde); a++) plazos.push(...plazosDelAnio(a));
-  return plazos
+  const futuros = plazos
     .map((p) => ({ ...p, fecha: plazoAeat(p.fecha) }))
     .filter((p) => p.fecha >= hoy)
-    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.codigo.localeCompare(b.codigo))
-    .slice(0, n)
-    .map((p) => ({
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.codigo.localeCompare(b.codigo));
+  const { visibles, mas } = cortarPlazos(futuros, n, (p) => p.fecha);
+  return {
+    mas,
+    visibles: visibles.map((p) => ({
       id: `${p.codigo}-${p.ejercicio}-${p.periodo}`,
       modelo: `Modelo ${p.codigo}`,
       periodo: textoPeriodoModelo(p.ejercicio, p.periodo),
       fechaVencimiento: p.fecha,
       diasFaltantes: diasEntre(hoy, p.fecha),
       enlace: enlaceModelo(p.codigo, p.ejercicio, p.periodo),
-    }));
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,9 @@
 'use client';
 
-import { useState } from 'react';
 import { CheckCircle, XCircle, Clock } from '@phosphor-icons/react';
+import { fechaCorta } from '@/lib/compras';
+import { formatoImporte } from '@/lib/moneda';
+import { conQueSeConcilio } from '@/lib/referenciaConciliacion';
 
 interface Movimiento {
   id: string;
@@ -9,38 +11,23 @@ interface Movimiento {
   importe: number;
   concepto: string;
   estado: 'pendiente' | 'conciliado' | 'rechazado';
-  reconciliacionId?: string;
+  referencia?: string;
   tipo?: 'entrada' | 'salida' | 'desconocido';
 }
 
 interface TablaMovimientosProps {
   movimientos: Movimiento[];
   onConciliar?: (movimientoId: string) => void;
+  onDeshacer?: (movimientoId: string) => void;
   loading?: boolean;
 }
 
 export function TablaMovimientos({
   movimientos,
   onConciliar,
+  onDeshacer,
   loading = false,
 }: TablaMovimientosProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-
-  const eur = new Intl.NumberFormat('es-ES', {
-    style: 'currency',
-    currency: 'EUR',
-  });
-
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('es-ES');
-  };
-
-  const estadoClasses = {
-    pendiente: 'bg-amber-50 text-amber-700 border-amber-200',
-    conciliado: 'bg-green-50 text-green-700 border-green-200',
-    rechazado: 'bg-red-50 text-red-700 border-red-200',
-  };
-
   const getEstadoIcon = (estado: string) => {
     switch (estado) {
       case 'conciliado':
@@ -70,7 +57,7 @@ export function TablaMovimientos({
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
       <table className="w-full">
         <thead className="border-b border-slate-200 bg-slate-50">
           <tr>
@@ -84,29 +71,32 @@ export function TablaMovimientos({
         <tbody>
           {movimientos.map((mov) => (
             <tr key={mov.id} className="border-b border-slate-200 hover:bg-slate-50">
-              <td className="px-6 py-4 text-sm text-slate-900">{formatDate(mov.fecha)}</td>
+              <td className="px-6 py-4 text-sm text-slate-900">{fechaCorta(mov.fecha)}</td>
               <td className="px-6 py-4 text-sm text-slate-600">
                 <div className="max-w-xs truncate">{mov.concepto}</div>
               </td>
               <td className="px-6 py-4 text-right text-sm font-medium text-slate-900">
-                {eur.format(mov.importe)}
+                {formatoImporte(mov.importe)}
               </td>
               <td className="px-6 py-4 text-center">
                 <div className="inline-flex items-center gap-2 rounded-full border px-3 py-1">
                   {getEstadoIcon(mov.estado)}
                   <span className="text-xs font-medium">{mov.estado}</span>
                 </div>
+                {mov.estado === 'conciliado' && <p className="mt-1 text-xs text-slate-500">{conQueSeConcilio(mov.referencia).texto}</p>}
               </td>
               <td className="px-6 py-4 text-center">
                 {mov.estado === 'pendiente' && onConciliar ? (
                   <button
-                    onClick={() => {
-                      setExpandedId(expandedId === mov.id ? null : mov.id);
-                      onConciliar(mov.id);
-                    }}
+                    type="button"
+                    onClick={() => onConciliar(mov.id)}
                     className="text-xs font-medium text-blue-600 hover:text-blue-700"
                   >
                     Conciliar
+                  </button>
+                ) : mov.estado === 'conciliado' && onDeshacer && conQueSeConcilio(mov.referencia).sePuedeDeshacer ? (
+                  <button type="button" onClick={() => onDeshacer(mov.id)} className="text-xs font-medium text-slate-600 underline hover:text-slate-900">
+                    Deshacer
                   </button>
                 ) : (
                   <span className="text-xs text-slate-400">—</span>

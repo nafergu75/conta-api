@@ -9,6 +9,7 @@ import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { anioDeTexto, hoyIso } from '@/lib/anios';
 import { enlaceModelo, textoPeriodoModelo, trimestreAPresentar } from '@/lib/aeatCalendar';
 import { useAniosEmpresa, useElegido } from '@/lib/useAniosEmpresa';
+import { textoMasPlazos } from '@/lib/cortarPlazos';
 import { leerModelosImpuesto, useVencimientosAeat, type ModeloImpuestoResumen } from '@/lib/useVencimientosAeat';
 import { textoDomiciliacion } from '@/lib/domiciliacion';
 import { nombreDescargaJustificante, problemaJustificante } from '@/lib/justificanteFueraApp';
@@ -59,7 +60,7 @@ function EstadoFiscal() {
   // Justificante opcional del modelo que se va a marcar (ARI-11).
   const [justificante, setJustificante] = useState<File | null>(null);
   const [errorJustificante, setErrorJustificante] = useState('');
-  const { vencimientos, vencidosPorAnio } = useVencimientosAeat(6);
+  const { vencimientos, mas: masVencimientos, vencidosPorAnio } = useVencimientosAeat(6);
 
   useEffect(() => {
     setPuedeMarcar(tieneAlgunPermiso(getUser(), ['impuestos:write']));
@@ -314,6 +315,7 @@ function EstadoFiscal() {
             ))}
           </div>
         )}
+        {masVencimientos > 0 && <p className="mt-3 text-sm text-slate-600">{textoMasPlazos(masVencimientos)}, con fecha posterior.</p>}
         <p className="mt-3 text-xs text-slate-500">Si el último día cae en fin de semana o fiesta nacional, el plazo acaba el siguiente día hábil, y así sale aquí.</p>
       </section>
 

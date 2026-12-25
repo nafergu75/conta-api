@@ -55,7 +55,9 @@ interface CuentaBancaria {
   subcuentaCodigo: string;
   /** Solo si la subcuenta no es de bancos (dada de alta antes de comprobarlo): hay que cambiarla. */
   avisoSubcuenta?: string;
-  movimientos: any[];
+  /** Movimientos por conciliar y conciliados, todos (los cuenta el servidor). */
+  pendientes?: number;
+  conciliados?: number;
 }
 
 export default function CuentasPage() {
@@ -466,8 +468,8 @@ export default function CuentasPage() {
                 setSuccess(`Subcuenta cambiada: los próximos cobros y pagos de esta cuenta van a la ${codigo}.`);
                 fetchCuentas();
               }}
-              pendientes={cuenta.movimientos?.filter((m) => m.estado === 'pendiente').length || 0}
-              conciliados={cuenta.movimientos?.filter((m) => m.estado === 'conciliado').length || 0}
+              pendientes={cuenta.pendientes ?? 0}
+              conciliados={cuenta.conciliados ?? 0}
             />
           ))}
         </div>
