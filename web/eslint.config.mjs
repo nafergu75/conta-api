@@ -9,6 +9,8 @@ const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta
 const config = [
   { ignores: ['.next/', 'node_modules/', 'playwright-report/', 'test-results/'] },
   ...compat.extends('next/core-web-vitals', 'plugin:jsx-a11y/recommended'),
+  // Sin esto ESLint 9 se salta los .jsx (next lint los revisaba).
+  { files: ['**/*.jsx'] },
 ];
 
 export default config;
