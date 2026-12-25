@@ -132,7 +132,7 @@ export default function CertificadoVerifactu({
     const alSalir = () => olvidarSecretos();
     window.addEventListener('pagehide', alSalir);
     return () => window.removeEventListener('pagehide', alSalir);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // Tras enviar, el foco va al primer error (o a la pregunta del apoderado). Solo
   // tras enviar: mientras se escribe en un campo, el foco no salta a otro.
