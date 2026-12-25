@@ -124,6 +124,8 @@ export function BuscadorCuenta({
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
+            // Con la lista abierta, Escape cierra la lista y no la ventana en la que está el campo.
+            if (verLista) e.nativeEvent.stopPropagation();
             setAbierto(false);
             setActiva(-1);
           } else if (e.key === 'ArrowDown' && visibles.length) {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import Link from 'next/link';
 import { Bank, CaretRight, PlusMinus, Warning } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { formatoImporte } from '@/lib/moneda';
 
 interface CuentaBancariaCardProps {
   id: string;
@@ -38,11 +39,6 @@ export function CuentaBancariaCard({
   puedeCambiar = false,
   onSubcuentaCambiada,
 }: CuentaBancariaCardProps) {
-  const eur = new Intl.NumberFormat('es-ES', {
-    style: 'currency',
-    currency: 'EUR',
-  });
-
   const estadoClasses = {
     // El backend devuelve 'activa' | 'inactiva'.
     activa: 'bg-green-50 text-green-700 border-green-200',
@@ -80,7 +76,7 @@ export function CuentaBancariaCard({
       <div className="mb-4 grid grid-cols-3 gap-3">
         <div className="rounded bg-slate-50 p-3">
           <p className="text-xs text-slate-600">Saldo Inicial</p>
-          <p className="mt-1 font-semibold text-slate-900">{eur.format(saldoInicial)}</p>
+          <p className="mt-1 font-semibold text-slate-900">{formatoImporte(saldoInicial)}</p>
         </div>
         <div className="rounded bg-amber-50 p-3">
           <p className="text-xs text-amber-600">Pendientes</p>
