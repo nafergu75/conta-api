@@ -8,6 +8,7 @@ import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { anioEspana, mesEspana, nombreTrimestre } from '@/lib/anios';
 import { formatoImporte } from '@/lib/moneda';
 import { useAniosEmpresa } from '@/lib/useAniosEmpresa';
+import { textoMasPlazos } from '@/lib/cortarPlazos';
 import { useVencimientosAeat } from '@/lib/useVencimientosAeat';
 import SelectorAnio from '@/components/SelectorAnio';
 import { anioOTodosDeUrl, ponerEnUrl } from '@/lib/urlEstado';
@@ -181,7 +182,7 @@ export default function DashboardPage() {
     verifactu: boolean;
   } | null>(null);
   // Plazos de la AEAT del servidor (día hábil, ajustes fiscales); sin permiso de impuestos, el calendario general.
-  const { vencimientos: vencimientosAeat, vencidos: vencidosAeat, vencidosPorAnio } = useVencimientosAeat(4, !!acceso?.aeat);
+  const { vencimientos: vencimientosAeat, mas: masVencimientos, vencidos: vencidosAeat, vencidosPorAnio } = useVencimientosAeat(4, !!acceso?.aeat);
   // Los años con vencidos, del más antiguo al más reciente (cada uno enlaza a Estado fiscal en ese año).
   const aniosVencidos = Object.keys(vencidosPorAnio)
     .map(Number)
@@ -380,6 +381,15 @@ export default function DashboardPage() {
                   <AlertCard key={alerta.id} alert={alerta} gestoria={anioGestoria !== null && alerta.periodo.endsWith(` ${anioGestoria}`)} />
                 ))}
               </div>
+            )}
+            {masVencimientos > 0 && (
+              <p className="mt-3 text-sm text-slate-600">
+                {textoMasPlazos(masVencimientos)}, con fecha posterior:{' '}
+                <Link href="/dashboard/fiscal/estado" className="font-medium text-blue-700 underline">
+                  ver Estado fiscal
+                </Link>
+                .
+              </p>
             )}
           </section>
         )}

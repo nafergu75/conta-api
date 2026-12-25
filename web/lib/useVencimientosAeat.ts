@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch, companyPath } from './api';
 import { hoyIso } from './anios';
 import { diasEntre, enlaceModelo, proximosVencimientos, textoPeriodoModelo, type VencimientoAeat } from './aeatCalendar';
+import { cortarPlazos } from './cortarPlazos';
 import { useAniosEmpresa, useHoyIso } from './useAniosEmpresa';
 
 /** Fila del calendario de modelos del servidor (GET /impuestos/modelos). */
@@ -59,6 +60,8 @@ export function aVencimiento(m: ModeloImpuestoResumen, hoy: string = hoyIso()): 
  */
 export interface Vencimientos {
   vencimientos: VencimientoAeat[] | null;
+  /** Plazos posteriores que no se enseñan. */
+  mas: number;
   /** Modelos del año pasado y de este con el plazo ya vencido y sin presentar (0 con el calendario general). */
   vencidos: number;
   /** Los mismos vencidos por ejercicio ({ 2025: 21, 2026: 8 }), solo los años que tienen alguno. */
@@ -70,34 +73,37 @@ export function useVencimientosAeat(n = 4, activo = true): Vencimientos {
   const { listo, primeroReal, actual } = useAniosEmpresa();
   // Al cambiar el día (medianoche de Madrid) se recalculan los días que faltan.
   const hoy = useHoyIso();
-  const [estado, setEstado] = useState<Vencimientos>({ vencimientos: null, vencidos: 0, vencidosPorAnio: {}, delServidor: false });
+  const [estado, setEstado] = useState<Vencimientos>({ vencimientos: null, mas: 0, vencidos: 0, vencidosPorAnio: {}, delServidor: false });
 
   useEffect(() => {
     if (!activo || !listo) return;
     let vivo = true;
+    const generales = (): Vencimientos => {
+      const { visibles, mas } = proximosVencimientos(hoy, n, primeroReal);
+      return { vencimientos: visibles, mas, vencidos: 0, vencidosPorAnio: {}, delServidor: false };
+    };
     // Nunca antes del primer año de la empresa (sin recortarlo al actual): a
     // una empresa que empieza el año que viene no se le pide nada todavía y
     // se le enseñan sus primeros plazos del calendario general.
     const anios = [actual - 1, actual].filter((a) => a >= primeroReal);
     if (!anios.length) {
-      setEstado({ vencimientos: proximosVencimientos(hoy, n, primeroReal), vencidos: 0, vencidosPorAnio: {}, delServidor: false });
+      setEstado(generales());
       return;
     }
     Promise.all(anios.map((a) => leerModelosImpuesto(a, 'activos')))
       .then((listas) => {
         if (!vivo) return;
         const todos = listas.flat();
-        const proximos = todos
+        const enPlazo = todos
           .filter((m) => m.estado === 'vigente')
-          .sort((a, b) => a.fechaVencimiento.localeCompare(b.fechaVencimiento) || a.codigo.localeCompare(b.codigo))
-          .slice(0, n)
-          .map((m) => aVencimiento(m, hoy));
+          .sort((a, b) => a.fechaVencimiento.localeCompare(b.fechaVencimiento) || a.codigo.localeCompare(b.codigo));
+        const { visibles, mas } = cortarPlazos(enPlazo, n, (m) => m.fechaVencimiento);
         const vencidos = todos.filter((m) => m.estado === 'expirado');
         const vencidosPorAnio: Record<number, number> = {};
         for (const m of vencidos) vencidosPorAnio[m.ejercicio] = (vencidosPorAnio[m.ejercicio] ?? 0) + 1;
-        setEstado({ vencimientos: proximos, vencidos: vencidos.length, vencidosPorAnio, delServidor: true });
+        setEstado({ vencimientos: visibles.map((m) => aVencimiento(m, hoy)), mas, vencidos: vencidos.length, vencidosPorAnio, delServidor: true });
       })
-      .catch(() => vivo && setEstado({ vencimientos: proximosVencimientos(hoy, n, primeroReal), vencidos: 0, vencidosPorAnio: {}, delServidor: false }));
+      .catch(() => vivo && setEstado(generales()));
     return () => {
       vivo = false;
     };
