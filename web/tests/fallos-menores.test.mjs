@@ -60,3 +60,12 @@ test('el archivo de cierres deja subir el primer documento, usa los campos del s
   // El servidor rechaza el .xls antiguo: no se ofrece.
   assert.doesNotMatch(pagina, /accept="[^"]*\.xls[,"]/);
 });
+
+test('con solo Ventas, la factura no enlaza al asiento ni ofrece contabilizar', () => {
+  const ficha = leer('app/dashboard/facturas/[id]/page.tsx');
+  assert.match(ficha, /const veAsiento = tieneAlgunPermiso\(getUser\(\), \['contabilidad:read'\]\)/);
+  assert.match(ficha, /\{veAsiento \? \(\s*<Link href=\{`\/dashboard\/motor-contable/);
+  assert.match(ficha, /!puedeContabilizar \? \(/);
+  const aviso = leer('components/dashboard/AvisoVentasSinAsiento.tsx');
+  assert.match(aviso, /tieneAlgunPermiso\(getUser\(\), \['contabilidad:write'\]\)/);
+});

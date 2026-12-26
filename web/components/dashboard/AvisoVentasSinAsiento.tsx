@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch, companyPath } from '@/lib/api';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte } from '@/lib/moneda';
 
 interface ResumenSinAsiento {
@@ -51,8 +52,10 @@ export function AvisoVentasSinAsiento({ anio, moneda }: { anio: number; moneda: 
         <span className="font-semibold">
           {n} {n === 1 ? 'factura de venta emitida' : 'facturas de venta emitidas'} en {anio} sin asiento ({formatoImporte(datos.importe, moneda)})
         </span>
-        : {n === 1 ? 'cuenta' : 'cuentan'} en el IVA pero no en la contabilidad. Contabilízalas desde su ficha (apartado «Contabilidad»); sin
-        hacerlo no se podrá cerrar el ejercicio.
+        : {n === 1 ? 'cuenta' : 'cuentan'} en el IVA pero no en la contabilidad.{' '}
+        {tieneAlgunPermiso(getUser(), ['contabilidad:write'])
+          ? 'Contabilízalas desde su ficha (apartado «Contabilidad»); sin hacerlo no se podrá cerrar el ejercicio.'
+          : 'Avisa a quien lleva la contabilidad de la empresa.'}
       </p>
       <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
         {enlaces.map((f) => (
