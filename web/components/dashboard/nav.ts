@@ -254,11 +254,12 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: 'Archivo de cierres',
         slug: 'cierre-contable',
-        description: 'Estado de los cierres y documentos (balance, cuentas, memoria) de cada ejercicio.',
+        description: 'Documentos de cada ejercicio: balance, cuenta de resultados y memoria.',
         implemented: true,
         endpoints: [
-          'POST /companies/:id/accounting/closures/generar-asiento',
           'GET /companies/:id/accounting/closures',
+          'POST /companies/:id/accounting/closures/:ejercicio/upload',
+          'GET /companies/:id/accounting/closures/:ejercicio/files/:archivoId/descargar',
         ],
         requiredRoles: ['contabilidad:write'],
       },

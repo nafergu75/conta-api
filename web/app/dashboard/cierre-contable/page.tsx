@@ -1,386 +1,239 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { getToken, getCompanyId } from '@/lib/auth';
-import { apiFetch, apiFetchRaw } from '@/lib/api';
-import { CheckCircle, XCircle, Clock, Lock, Upload } from '@phosphor-icons/react';
+import { DownloadSimple, FileText, UploadSimple } from '@phosphor-icons/react';
+import MargenPagina from '@/components/MargenPagina';
+import { apiDownload, apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { tieneAlgunPermiso } from '@/lib/auth';
+import { useUsuarioSesion } from '@/lib/configuracion';
+import { useAniosEmpresa } from '@/lib/useAniosEmpresa';
+
+/**
+ * Archivo de cierres: los documentos de cada ejercicio (balance, cuenta de
+ * resultados, memoria...). El primero que se sube de un año crea su archivo. No
+ * enseña estado: el del ejercicio lo lleva Cierre y traspaso de saldos.
+ */
+
+interface Documento {
+  id: string;
+  nombre: string;
+  tipoContenido: string;
+  fileSize: number;
+  uploadedAt: string;
+}
 
 interface Cierre {
   id: string;
-  ejercicio: string;
-  estado: 'ABIERTO' | 'PENDIENTE' | 'CERRADO' | 'AUDITADO';
-  fechaApertura: string;
-  fechaCierre?: string;
-  usuarioCierre?: string;
-  archivos: ArchivosCierre[];
+  ejercicio: number;
+  archivos: Documento[];
 }
 
-interface ArchivosCierre {
-  id: string;
-  nombre: string;
-  tipo: 'BALANCE_GENERAL' | 'CUENTA_RESULTADOS' | 'MEMORIA' | 'OTRO';
-  fechaSubida: string;
-  tamaño: number;
-}
-
-const ESTADO_CONFIG = {
-  ABIERTO: { color: 'bg-green-50 text-green-700', icon: CheckCircle, label: 'Ejercicio Abierto' },
-  PENDIENTE: { color: 'bg-yellow-50 text-yellow-700', icon: Clock, label: 'Cierre Pendiente' },
-  CERRADO: { color: 'bg-slate-50 text-slate-700', icon: Lock, label: 'Ejercicio Cerrado' },
-  AUDITADO: { color: 'bg-blue-50 text-blue-700', icon: CheckCircle, label: 'Auditado' },
+const TIPOS: Record<string, string> = {
+  BALANCE_GENERAL: 'Balance',
+  CUENTA_RESULTADOS: 'Cuenta de resultados',
+  MEMORIA: 'Memoria',
+  LIBROS_DIARIOS: 'Libro diario',
+  LIBRO_MAYOR: 'Libro mayor',
+  OTRO: 'Otro documento',
 };
 
-// El listado viene en { data: { cierres, cantidad } }; apiFetch ya quita el sobre.
-async function leerCierres(companyId: string): Promise<Cierre[]> {
-  const data = await apiFetch<{ cierres?: Cierre[] }>(`/companies/${companyId}/accounting/closures`);
-  return data?.cierres || [];
-}
+/** Extensiones que admite el servidor, con el tipo con el que se manda el fichero. */
+const FORMATOS: Record<string, string> = {
+  pdf: 'application/pdf',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  csv: 'text/plain',
+  txt: 'text/plain',
+};
+const MAX_BYTES = 4 * 1024 * 1024;
 
-export default function CierrePage() {
-  const router = useRouter();
+const tamano = (b: number) =>
+  b >= 1024 * 1024 ? `${(b / 1024 / 1024).toLocaleString('es-ES', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' });
 
-  // Empresa activa de la sesion (la que devolvio el login).
-  const companyId = getCompanyId();
+const campo = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
+const etiqueta = 'block text-sm font-medium text-slate-700';
 
-  const [cierres, setCierres] = useState<Cierre[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [selectedCierre, setSelectedCierre] = useState<Cierre | null>(null);
-  const [showUpload, setShowUpload] = useState(false);
-  const [uploadData, setUploadData] = useState({
-    tipo: 'BALANCE_GENERAL' as const,
-    file: null as File | null,
-  });
+export default function ArchivoCierresPage() {
+  const { user } = useUsuarioSesion();
+  const puedeSubir = tieneAlgunPermiso(user, ['contabilidad:write']);
+  const { actual, anios } = useAniosEmpresa();
+
+  const [cierres, setCierres] = useState<Cierre[] | null>(null);
+  const [mensaje, setMensaje] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  const [elegido, setElegido] = useState<number | null>(null);
+  const [tipo, setTipo] = useState('BALANCE_GENERAL');
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const [subiendo, setSubiendo] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  // Por defecto, el año pasado: es el que se cierra. Se ofrecen también años de antes de la app.
+  const ejercicio = elegido ?? actual - 1;
+  const opciones = anios([1, 2, 3, 4, 5].map((n) => actual - n), 0);
+
+  const cargar = useCallback(async () => {
+    try {
+      const r = await apiFetch<{ cierres?: Cierre[] }>(companyPath('/accounting/closures'));
+      setCierres(r?.cierres ?? []);
+    } catch (e) {
+      setMensaje({ tipo: 'error', texto: errorMessage(e) });
+      setCierres((antes) => antes ?? []);
+    }
+  }, []);
 
   useEffect(() => {
-    // Sin sesion, al login (apiFetch tambien lleva al login con un 401).
-    if (!getToken()) {
-      router.replace('/login');
-      return;
-    }
+    void cargar();
+  }, [cargar]);
 
-    const loadCierres = async () => {
-      try {
-        setLoading(true);
-        setCierres(await leerCierres(companyId));
-        setError('');  // Limpiar error anterior si lo hay
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Error desconocido');
-      } finally {
-        setLoading(false);
-      }
-    };
+  const subir = async (e: FormEvent) => {
+    e.preventDefault();
+    const formato = FORMATOS[archivo?.name.split('.').pop()?.toLowerCase() ?? ''];
+    if (!archivo) return setMensaje({ tipo: 'error', texto: 'Elige el documento que quieres subir.' });
+    if (!formato) return setMensaje({ tipo: 'error', texto: 'El documento tiene que ser un PDF, un Excel (.xlsx), un CSV o un TXT.' });
+    if (archivo.size > MAX_BYTES) return setMensaje({ tipo: 'error', texto: 'El documento ocupa más de 4 MB. Comprímelo o súbelo en partes.' });
 
-    if (companyId) loadCierres();
-  }, [companyId, router]);
-
-  const handleCloseFiscalYear = async (ejercicio: string) => {
-    if (!confirm(`¿Cerrar ejercicio ${ejercicio}? Esta acción es definitiva.`)) return;
-
+    setSubiendo(true);
+    setMensaje(null);
     try {
-      await apiFetch(`/companies/${companyId}/accounting/closures/${ejercicio}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ estado: 'CERRADO' }),
-      });
-
-      setCierres(cierres.map((c) =>
-        c.ejercicio === ejercicio ? { ...c, estado: 'CERRADO', fechaCierre: new Date().toISOString() } : c
-      ));
-      setSelectedCierre(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error cerrando ejercicio');
-    }
-  };
-
-  const handleUploadFile = async (ejercicio: string) => {
-    if (!uploadData.file) {
-      setError('Selecciona un archivo');
-      return;
-    }
-
-    try {
-      // El backend recibe el fichero en crudo (express.raw) y toma el nombre de ?nombre=.
-      const params = new URLSearchParams({ tipoContenido: uploadData.tipo, nombre: uploadData.file.name });
-      await apiFetchRaw(`/companies/${companyId}/accounting/closures/${ejercicio}/upload?${params}`, {
+      const params = new URLSearchParams({ tipoContenido: tipo, nombre: archivo.name });
+      await apiFetch(companyPath(`/accounting/closures/${ejercicio}/upload?${params}`), {
         method: 'POST',
-        headers: { 'Content-Type': uploadData.file.type || 'application/octet-stream' },
-        body: uploadData.file,
+        headers: { 'Content-Type': formato },
+        body: archivo,
       });
-
-      setShowUpload(false);
-      setUploadData({ tipo: 'BALANCE_GENERAL', file: null });
-      // Recargar cierres
-      setCierres(await leerCierres(companyId));
+      setMensaje({ tipo: 'ok', texto: `${archivo.name} guardado en el archivo de ${ejercicio}.` });
+      setArchivo(null);
+      if (input.current) input.current.value = '';
+      await cargar();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error subiendo archivo');
+      setMensaje({ tipo: 'error', texto: errorMessage(err) });
+    } finally {
+      setSubiendo(false);
     }
   };
+
+  const descargar = async (anio: number, d: Documento) => {
+    try {
+      await apiDownload(companyPath(`/accounting/closures/${anio}/files/${d.id}/descargar`), d.nombre);
+    } catch (err) {
+      setMensaje({ tipo: 'error', texto: errorMessage(err) });
+    }
+  };
+
+  const conDocumentos = (cierres ?? []).filter((c) => c.archivos.length > 0);
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">Archivo de cierres</h1>
-        <p className="text-gray-600 mt-2">Documentos del cierre de cada ejercicio</p>
-      </div>
+    <MargenPagina>
+      <h1 className="text-3xl font-bold text-slate-900">Archivo de cierres</h1>
+      <p className="mt-2 text-slate-600">
+        Guarda aquí el balance, la cuenta de resultados y la memoria de cada año. El ejercicio se cierra en{' '}
+        <Link href="/dashboard/contabilidad/cierre-ejercicio" className="font-medium text-blue-700 underline">
+          Cierre y traspaso de saldos
+        </Link>
+        .
+      </p>
 
-      {error && (
-        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-md text-red-700">
-          {error}
+      {mensaje && (
+        <div
+          role={mensaje.tipo === 'error' ? 'alert' : 'status'}
+          className={`mt-4 rounded-lg border p-3 text-sm ${mensaje.tipo === 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-800'}`}
+        >
+          {mensaje.texto}
         </div>
       )}
 
-      {/* El ejercicio no se cierra aquí: esta pantalla solo guarda los documentos. */}
-      <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6 text-sm text-green-800">
-        <p>
-          Aquí se guardan los documentos de cada cierre: balance, cuenta de resultados y memoria. El ejercicio no se cierra solo ni
-          desde esta pantalla: se cierra en{' '}
-          <Link href="/dashboard/contabilidad/cierre-ejercicio" className="font-medium underline">
-            Cierre y traspaso de saldos
-          </Link>
-          , que regulariza, hace el asiento de cierre y abre el año siguiente.
-        </p>
-      </div>
-
-      {/* Tabla de cierres */}
-      <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center text-gray-500">Cargando ejercicios...</div>
-        ) : cierres.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">
-            Todavía no hay cierres archivados.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                    Ejercicio
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                    Fecha Apertura
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                    Estado
-                  </th>
-                  <th className="px-6 py-3 text-center text-sm font-semibold text-gray-900">
-                    Archivos
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {cierres.map((cierre) => {
-                  const config = ESTADO_CONFIG[cierre.estado];
-                  const Icon = config.icon;
-                  return (
-                    <tr key={cierre.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 text-sm font-semibold text-gray-900">
-                        {cierre.ejercicio}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-600">
-                        {new Date(cierre.fechaApertura).toLocaleDateString()}
-                      </td>
-                      <td className="px-6 py-4 text-sm">
-                        <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold ${config.color}`}>
-                          <Icon size={14} />
-                          {config.label}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-center text-sm text-gray-600">
-                        {cierre.archivos.length}
-                      </td>
-                      <td className="px-6 py-4 text-sm space-x-2">
-                        <button
-                          onClick={() => setSelectedCierre(cierre)}
-                          className="text-blue-600 hover:text-blue-900"
-                        >
-                          Ver detalles
-                        </button>
-                        {cierre.estado === 'PENDIENTE' && (
-                          <button
-                            onClick={() => handleCloseFiscalYear(cierre.ejercicio)}
-                            className="text-red-600 hover:text-red-900 ml-2"
-                          >
-                            Cerrar
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Modal de detalles */}
-      {selectedCierre && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-2xl w-full p-6">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-900">Ejercicio {selectedCierre.ejercicio}</h2>
-                <p className="text-gray-600">Detalle de cierre contable</p>
-              </div>
-              <button
-                onClick={() => setSelectedCierre(null)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                ✕
-              </button>
+      {puedeSubir && (
+        <form onSubmit={subir} className="mt-6 rounded-lg border border-slate-200 bg-white p-4" aria-labelledby="subir-titulo">
+          <h2 id="subir-titulo" className="font-semibold text-slate-900">
+            Subir un documento
+          </h2>
+          <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-[8rem_14rem_1fr_auto] md:items-start">
+            <div>
+              <label htmlFor="cierre-doc-ejercicio" className={etiqueta}>
+                Ejercicio
+              </label>
+              <select id="cierre-doc-ejercicio" value={ejercicio} onChange={(e) => setElegido(Number(e.target.value))} className={campo}>
+                {opciones.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
             </div>
-
-            {/* Información general */}
-            <div className="bg-gray-50 rounded-lg p-4 mb-4 space-y-2">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Fecha Apertura:</span>
-                <span className="font-medium">
-                  {new Date(selectedCierre.fechaApertura).toLocaleDateString()}
-                </span>
-              </div>
-              {selectedCierre.fechaCierre && (
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Fecha Cierre:</span>
-                  <span className="font-medium">
-                    {new Date(selectedCierre.fechaCierre).toLocaleDateString()}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-gray-600">Estado:</span>
-                <span className="font-medium">{selectedCierre.estado}</span>
-              </div>
+            <div>
+              <label htmlFor="cierre-doc-tipo" className={etiqueta}>
+                Documento
+              </label>
+              <select id="cierre-doc-tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className={campo}>
+                {Object.entries(TIPOS).map(([valor, texto]) => (
+                  <option key={valor} value={valor}>
+                    {texto}
+                  </option>
+                ))}
+              </select>
             </div>
-
-            {/* Archivos */}
-            <div className="mb-4">
-              <h3 className="font-semibold text-gray-900 mb-3">Documentos de Cierre</h3>
-              {selectedCierre.archivos.length > 0 ? (
-                <ul className="space-y-2">
-                  {selectedCierre.archivos.map((archivo) => (
-                    <li
-                      key={archivo.id}
-                      className="flex justify-between items-center bg-gray-50 p-3 rounded"
-                    >
-                      <div>
-                        <div className="font-medium text-gray-900">{archivo.nombre}</div>
-                        <div className="text-sm text-gray-600">
-                          {archivo.tipo} • {(archivo.tamaño / 1024).toFixed(2)} KB
-                        </div>
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        {new Date(archivo.fechaSubida).toLocaleDateString()}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-gray-500 text-sm">No hay archivos subidos</p>
-              )}
+            <div className="min-w-0">
+              <label htmlFor="cierre-doc-archivo" className={etiqueta}>
+                Archivo
+              </label>
+              <input
+                id="cierre-doc-archivo"
+                ref={input}
+                type="file"
+                accept=".pdf,.xlsx,.csv,.txt"
+                aria-describedby="cierre-doc-ayuda"
+                onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+                className={campo}
+              />
+              <p id="cierre-doc-ayuda" className="mt-1 text-xs text-slate-500">
+                PDF, Excel (.xlsx), CSV o TXT, hasta 4 MB.
+              </p>
             </div>
-
-            {/* Botones de acción */}
-            {selectedCierre.estado !== 'CERRADO' && selectedCierre.estado !== 'AUDITADO' && (
-              <>
-                <button
-                  onClick={() => setShowUpload(true)}
-                  className="w-full mb-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 flex items-center justify-center gap-2"
-                >
-                  <Upload size={18} />
-                  Subir Documento
-                </button>
-                {selectedCierre.estado === 'PENDIENTE' && (
-                  <button
-                    onClick={() => handleCloseFiscalYear(selectedCierre.ejercicio)}
-                    className="w-full px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700"
-                  >
-                    Cerrar Ejercicio
-                  </button>
-                )}
-              </>
-            )}
-
             <button
-              onClick={() => setSelectedCierre(null)}
-              className="w-full mt-2 px-4 py-2 bg-gray-200 text-gray-900 rounded-md hover:bg-gray-300"
+              type="submit"
+              disabled={subiendo}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 md:mt-6"
             >
-              Cerrar
+              <UploadSimple size={18} /> {subiendo ? 'Subiendo…' : 'Subir'}
             </button>
           </div>
-        </div>
+        </form>
       )}
 
-      {/* Modal de carga de archivo */}
-      {showUpload && selectedCierre && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Subir Documento</h2>
-
-            <div className="space-y-4">
-              <div>
-                <label htmlFor="cierre-doc-tipo" className="block text-sm font-medium text-gray-700 mb-1">
-                  Tipo de Documento
-                </label>
-                <select
-                  id="cierre-doc-tipo"
-                  value={uploadData.tipo}
-                  onChange={(e) =>
-                    setUploadData({
-                      ...uploadData,
-                      tipo: e.target.value as any,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                >
-                  <option value="BALANCE_GENERAL">Balance General</option>
-                  <option value="CUENTA_RESULTADOS">Cuenta de Resultados</option>
-                  <option value="MEMORIA">Memoria</option>
-                  <option value="OTRO">Otro Documento</option>
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="cierre-doc-archivo" className="block text-sm font-medium text-gray-700 mb-1">
-                  Archivo (PDF, Excel)
-                </label>
-                <input
-                  id="cierre-doc-archivo"
-                  type="file"
-                  accept=".pdf,.xls,.xlsx"
-                  onChange={(e) =>
-                    setUploadData({
-                      ...uploadData,
-                      file: e.target.files?.[0] || null,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                />
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  onClick={() => handleUploadFile(selectedCierre.ejercicio)}
-                  className="flex-1 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
-                >
-                  Subir
-                </button>
-                <button
-                  onClick={() => setShowUpload(false)}
-                  className="flex-1 px-4 py-2 bg-gray-200 text-gray-900 rounded-md hover:bg-gray-300"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      {cierres === null ? (
+        <p className="mt-6 text-sm text-slate-500">Cargando documentos…</p>
+      ) : conDocumentos.length === 0 ? (
+        <p className="mt-6 rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Todavía no hay documentos guardados.</p>
+      ) : (
+        conDocumentos.map((c) => (
+          <section key={c.id} className="mt-6 rounded-lg border border-slate-200 bg-white p-4" aria-labelledby={`cierre-${c.ejercicio}`}>
+            <h2 id={`cierre-${c.ejercicio}`} className="font-semibold text-slate-900">
+              Ejercicio {c.ejercicio}
+            </h2>
+            <ul className="mt-2 divide-y divide-slate-100 text-sm">
+              {c.archivos.map((d) => (
+                <li key={d.id} className="flex items-center gap-3 py-2">
+                  <FileText size={20} className="shrink-0 text-slate-500" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-slate-900">{TIPOS[d.tipoContenido] ?? 'Otro documento'}</p>
+                    <p className="truncate text-slate-500" title={d.nombre}>
+                      {d.nombre} · {tamano(d.fileSize)} · subido el {fecha(d.uploadedAt)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => descargar(c.ejercicio, d)}
+                    aria-label={`Descargar ${d.nombre}`}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 font-medium text-blue-700 hover:bg-slate-100"
+                  >
+                    <DownloadSimple size={18} /> Descargar
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
       )}
-    </div>
+    </MargenPagina>
   );
 }

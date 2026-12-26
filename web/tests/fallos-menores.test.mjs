@@ -50,3 +50,13 @@ test('el archivo de cierres no promete un cierre automático y lleva a la pantal
 test('Plan contable, Productos y Archivo llevan el margen común', () => {
   for (const s of ['plan-contable', 'productos', 'archivo']) assert.ok(existsSync(new URL(`app/dashboard/${s}/layout.tsx`, raiz)), s);
 });
+
+test('el archivo de cierres deja subir el primer documento, usa los campos del servidor y los descarga', () => {
+  const pagina = leer('app/dashboard/cierre-contable/page.tsx');
+  // El formulario no depende de que ya haya un cierre en la lista.
+  assert.match(pagina, /\{puedeSubir && \(\s*<form/);
+  assert.match(pagina, /files\/\$\{d\.id\}\/descargar/);
+  for (const c of ['tipoContenido', 'fileSize', 'uploadedAt']) assert.ok(pagina.includes(`d.${c}`), c);
+  // El servidor rechaza el .xls antiguo: no se ofrece.
+  assert.doesNotMatch(pagina, /accept="[^"]*\.xls[,"]/);
+});
