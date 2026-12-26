@@ -74,8 +74,9 @@ function Chip({ f, hoy }: { f: FacturaPorCobrar; hoy: string }) {
  * Bloque "Cobros de clientes" del panel: lo pendiente de cobro (de cualquier
  * año, con lo vencido en rojo), lo cobrado en el año elegido y las próximas
  * facturas a cobrar. Si el endpoint falla, avisa sin romper el resto del panel.
+ * `puedeCrear`: su acceso deja emitir facturas (ventas:write); sin el no se ofrece «Crear una factura».
  */
-export function CobrosClientes({ anio }: { anio: number }) {
+export function CobrosClientes({ anio, puedeCrear = false }: { anio: number; puedeCrear?: boolean }) {
   const [datos, setDatos] = useState<ResumenCobros | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -204,12 +205,14 @@ export function CobrosClientes({ anio }: { anio: number }) {
               <div className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center">
                 <p className="text-sm font-medium text-slate-700">No tienes facturas pendientes de cobro</p>
                 <p className="mt-1 text-xs text-slate-500">Cuando emitas una factura y quede algo por cobrar, aparecerá aquí.</p>
-                <Link
-                  href="/dashboard/facturas/nueva"
-                  className="mt-3 inline-block text-sm font-medium text-accent-600 hover:text-accent-700"
-                >
-                  Crear una factura
-                </Link>
+                {puedeCrear && (
+                  <Link
+                    href="/dashboard/facturas/nueva"
+                    className="mt-3 inline-block text-sm font-medium text-accent-600 hover:text-accent-700"
+                  >
+                    Crear una factura
+                  </Link>
+                )}
               </div>
             ) : (
               <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
