@@ -235,6 +235,9 @@ export default function FacturaDetallePage() {
   const id = useParams().id as string;
   const puedeEditar = tieneAlgunPermiso(getUser(), ['ventas:write']);
   const puedeCobrar = tieneAlgunPermiso(getUser(), ['ventas:write', 'contabilidad:write']);
+  // Con solo Ventas no se abre el asiento (contabilidad:read) ni se contabiliza (contabilidad:write).
+  const veAsiento = tieneAlgunPermiso(getUser(), ['contabilidad:read']);
+  const puedeContabilizar = tieneAlgunPermiso(getUser(), ['contabilidad:write']);
 
   const [factura, setFactura] = useState<Factura | null>(null);
   const [cliente, setCliente] = useState<Cliente | null>(null);
@@ -641,7 +644,8 @@ export default function FacturaDetallePage() {
       {aviso && <p role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">{aviso}</p>}
       {sinAsiento && esFinal && (
         <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <span className="font-semibold">Emitida sin asiento.</span> {sinAsiento} Puedes contabilizarla abajo, en «Contabilidad», cuando esté resuelto.
+          <span className="font-semibold">Emitida sin asiento.</span> {sinAsiento}{' '}
+          {puedeContabilizar ? 'Puedes contabilizarla abajo, en «Contabilidad», cuando esté resuelto.' : 'Avisa a quien lleva la contabilidad de la empresa.'}
         </p>
       )}
 
@@ -992,11 +996,17 @@ export default function FacturaDetallePage() {
           {factura.asiento ? (
             <p className="text-sm text-blue-900">
               Contabilizada con el asiento{' '}
-              <Link href={`/dashboard/motor-contable/${factura.asiento.id}`} className="font-semibold underline">
-                {factura.asiento.numero ?? 'de la factura'}
-              </Link>
+              {veAsiento ? (
+                <Link href={`/dashboard/motor-contable/${factura.asiento.id}`} className="font-semibold underline">
+                  {factura.asiento.numero ?? 'de la factura'}
+                </Link>
+              ) : (
+                <span className="font-semibold">{factura.asiento.numero ?? 'de la factura'}</span>
+              )}
               {factura.asiento.estado !== 'POSTED' ? ' (pendiente de aprobar en el Motor contable)' : ''}.
             </p>
+          ) : !puedeContabilizar ? (
+            <p className="text-sm text-blue-900">Todavía no tiene asiento. Lo hace quien lleva la contabilidad de la empresa.</p>
           ) : (
             <>
               <p className="mb-3 text-sm text-blue-900/80">Al emitirla se contabiliza sola. Si no se pudo (por ejemplo, sin plan contable), hazlo aquí.</p>
