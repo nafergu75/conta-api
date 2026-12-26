@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
+import { mensajeSinAcceso, PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
 import { Bank, ArrowDown, CheckCircle, Clock } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/dashboard/components/Tooltip';
 
@@ -10,13 +12,20 @@ export default function TesoreríaPage() {
   const [resumen, setResumen] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [errorCarga, setErrorCarga] = useState('');
+  const [sinAcceso, setSinAcceso] = useState<string | null>(null);
+  // La sesion vive en localStorage: se lee tras montar. Subir extractos y
+  // conciliar piden tesoreria:write; con solo lectura no se ofrecen.
+  const [puedeEscribir, setPuedeEscribir] = useState(false);
 
   useEffect(() => {
+    setPuedeEscribir(tieneAlgunPermiso(getUser(), ['tesoreria:write']));
     const fetchResumen = async () => {
       try {
         setResumen(await apiFetch(companyPath('/treasury/summary')));
       } catch (error) {
-        setErrorCarga(errorMessage(error));
+        const sin = mensajeSinAcceso(error);
+        if (sin) setSinAcceso(sin);
+        else setErrorCarga(errorMessage(error));
       } finally {
         setLoading(false);
       }
@@ -43,13 +52,22 @@ export default function TesoreríaPage() {
     );
   }
 
-  return (
-    <div className="space-y-8">
-      {errorCarga && (
+  if (sinAcceso) return <PantallaSinAcceso titulo="Tesorería" mensaje={sinAcceso} />;
+
+  // Si el resumen no ha cargado, solo el error: unas tarjetas a cero harian pensar que no hay nada.
+  if (errorCarga) {
+    return (
+      <div className="space-y-8">
+        <h1 className="text-3xl font-bold text-slate-900">Tesorería</h1>
         <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
           {errorCarga}
         </div>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold text-slate-900">Tesorería</h1>
         <p className="mt-2 text-slate-600">
@@ -129,18 +147,20 @@ export default function TesoreríaPage() {
           </div>
         </Link>
 
-        <Link
-          href={`/dashboard/tesoreria/extractos`}
-          className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-6 transition hover:shadow-md"
-        >
-          <div>
-            <h3 className="font-semibold text-slate-900">Subir extractos</h3>
-            <p className="mt-1 text-sm text-slate-600">Importar CSV/OFX</p>
-          </div>
-          <div className="rounded-lg bg-purple-100 p-3">
-            <ArrowDown size={24} className="text-purple-600" />
-          </div>
-        </Link>
+        {puedeEscribir && (
+          <Link
+            href={`/dashboard/tesoreria/extractos`}
+            className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-6 transition hover:shadow-md"
+          >
+            <div>
+              <h3 className="font-semibold text-slate-900">Subir extractos</h3>
+              <p className="mt-1 text-sm text-slate-600">Importar CSV/OFX</p>
+            </div>
+            <div className="rounded-lg bg-purple-100 p-3">
+              <ArrowDown size={24} className="text-purple-600" />
+            </div>
+          </Link>
+        )}
 
         <Link
           href={`/dashboard/tesoreria/conciliacion`}
@@ -148,7 +168,9 @@ export default function TesoreríaPage() {
         >
           <div>
             <h3 className="font-semibold text-slate-900">Conciliación</h3>
-            <p className="mt-1 text-sm text-slate-600">Reconciliar movimientos</p>
+            <p className="mt-1 text-sm text-slate-600">
+              {puedeEscribir ? 'Reconciliar movimientos' : 'Ver qué está conciliado y qué falta'}
+            </p>
           </div>
           <div className="rounded-lg bg-green-100 p-3">
             <CheckCircle size={24} className="text-green-600" />

@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
+import { mensajeSinAcceso, PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
 import { conciliacionApi } from '@/lib/conciliacion';
 import { conQueSeConcilio } from '@/lib/referenciaConciliacion';
 import { ConfirmationModal } from '@/components/dashboard/ConfirmationModal';
@@ -45,8 +47,14 @@ function ConciliacionPageInner() {
   const [deshaciendo, setDeshaciendo] = useState(false);
   const [errorCarga, setErrorCarga] = useState('');
   const [aviso, setAviso] = useState('');
+  const [sinAcceso, setSinAcceso] = useState<string | null>(null);
+  /** Las cuentas no han cargado: no se sabe si hay o no. */
+  const [falloCuentas, setFalloCuentas] = useState(false);
+  // La sesion vive en localStorage: se lee tras montar. Conciliar y deshacer piden tesoreria:write.
+  const [puedeConciliar, setPuedeConciliar] = useState(false);
 
   useEffect(() => {
+    setPuedeConciliar(tieneAlgunPermiso(getUser(), ['tesoreria:write']));
     fetchCuentas();
   }, []);
 
@@ -66,7 +74,12 @@ function ConciliacionPageInner() {
         setSelectedCuenta(cuentasActivas[0].id);
       }
     } catch (error) {
-      setErrorCarga(errorMessage(error));
+      const sin = mensajeSinAcceso(error);
+      if (sin) setSinAcceso(sin);
+      else {
+        setErrorCarga(errorMessage(error));
+        setFalloCuentas(true);
+      }
     }
   };
 
@@ -80,7 +93,9 @@ function ConciliacionPageInner() {
       }
       setMovimientos((await apiFetch<Movimiento[]>(companyPath(path))) || []);
     } catch (error) {
-      setErrorCarga(errorMessage(error));
+      const sin = mensajeSinAcceso(error);
+      if (sin) setSinAcceso(sin);
+      else setErrorCarga(errorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -103,6 +118,8 @@ function ConciliacionPageInner() {
     }
   };
 
+  if (sinAcceso) return <PantallaSinAcceso titulo="Conciliación bancaria" mensaje={sinAcceso} />;
+
   return (
     <>
       <div className="space-y-6">
@@ -119,11 +136,13 @@ function ConciliacionPageInner() {
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Conciliación Bancaria</h1>
           <p className="mt-2 text-slate-600">
-            Reconcilia movimientos bancarios con facturas y asientos contables
+            {puedeConciliar
+              ? 'Reconcilia movimientos bancarios con facturas y asientos contables'
+              : 'Consulta qué movimientos del banco están conciliados y cuáles siguen pendientes'}
           </p>
         </div>
 
-        {cuentas.length === 0 ? (
+        {falloCuentas ? null : cuentas.length === 0 ? (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center">
             <p className="text-sm text-amber-900">
               No hay cuentas bancarias. Debes crear una cuenta en la sección de
@@ -198,12 +217,16 @@ function ConciliacionPageInner() {
             {selectedCuenta && (
               <TablaMovimientos
                 movimientos={movimientos}
-                onConciliar={(id) => {
-                  setErrorCarga('');
-                  setAviso('');
-                  setModalMovimiento(movimientos.find((m) => m.id === id) ?? null);
-                }}
-                onDeshacer={(id) => setADeshacer(movimientos.find((m) => m.id === id) ?? null)}
+                onConciliar={
+                  puedeConciliar
+                    ? (id) => {
+                        setErrorCarga('');
+                        setAviso('');
+                        setModalMovimiento(movimientos.find((m) => m.id === id) ?? null);
+                      }
+                    : undefined
+                }
+                onDeshacer={puedeConciliar ? (id) => setADeshacer(movimientos.find((m) => m.id === id) ?? null) : undefined}
                 loading={loading}
               />
             )}
