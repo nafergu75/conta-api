@@ -385,6 +385,8 @@ export default function FormFacturaGasto({
   // Cuentas de gasto del plan para el «Cambiar cuenta» de cada linea (una sola peticion).
   const catalogo = useCuentasLinea('gasto');
   const puedeCrearCuenta = tieneAlgunPermiso(getUser(), ['compras:write', 'contabilidad:write']);
+  // El enlace al 303 solo para quien puede abrir Modelos fiscales (bloque 7, A1).
+  const veImpuestos = tieneAlgunPermiso(getUser(), ['impuestos:read', 'impuestos:write']);
   const [totalDocumento, setTotalDocumento] = useState(numeroATexto(inicial?.totalDocumento));
   // MC-11: moneda en la que viene la factura. No se guarda: solo hace que el servidor avise si no es la de la contabilidad.
   const [moneda, setMoneda] = useState(monedaCuenta);
@@ -1663,7 +1665,7 @@ export default function FormFacturaGasto({
                   Me llegó más tarde: poner la fecha de recepción
                 </button>
               )}
-              {conflicto.rectificar303.enlace && (
+              {conflicto.rectificar303.enlace && veImpuestos && (
                 <Link href={conflicto.rectificar303.enlace} className="self-start font-semibold underline">
                   Ver el 303{conflicto.rectificar303.periodo ? ` del ${textoPeriodoModelo(conflicto.rectificar303.ejercicio, conflicto.rectificar303.periodo)}` : ''}
                 </Link>

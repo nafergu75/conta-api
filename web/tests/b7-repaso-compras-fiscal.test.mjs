@@ -56,3 +56,9 @@ test('fe-enlaces-lector-gastos-nominas: «Ve a Nóminas» solo con nominas:read;
   );
   assert.equal(lector.split('href="/dashboard/nominas"').length, 2, 'un solo enlace a Nóminas');
 });
+
+test('fe-enlaces-gasto-ver-303: el formulario de gasto tampoco enlaza el 303 sin Impuestos', () => {
+  const f = readFileSync(new URL('../components/compras/FormFacturaGasto.tsx', import.meta.url), 'utf8');
+  assert.match(f, /veImpuestos = tieneAlgunPermiso\(getUser\(\), \['impuestos:read', 'impuestos:write'\]\)/);
+  assert.match(f, /conflicto\.rectificar303\.enlace && veImpuestos && \(/);
+});
