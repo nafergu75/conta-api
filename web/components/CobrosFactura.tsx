@@ -82,7 +82,10 @@ interface CuentaBancaria {
   id: string;
   iban: string;
   bancoNombre?: string;
-  subcuentaCodigo: string;
+  /** Solo llega a quien tiene Tesoreria o Contabilidad (y en la cuenta recien dada de alta). */
+  subcuentaCodigo?: string;
+  /** Si la subcuenta es de bancos (572...): el servidor lo dice siempre, aunque no de el codigo. */
+  subcuentaValida?: boolean;
   activa: boolean;
   moneda?: string;
 }
@@ -122,6 +125,14 @@ const RUTA_CUENTAS_BANCARIAS = '/dashboard/tesoreria/cuentas';
  */
 const esSubcuentaDeBanco = (codigo: string) => /^572\d{2,}$/.test(codigo);
 
+/**
+ * La subcuenta de la cuenta no sirve para cobrar ni pagar. Manda el si/no del
+ * servidor (subcuentaValida); si no viene (respuesta antigua o cuenta recien
+ * dada de alta) y si viene el codigo, la regla de siempre.
+ */
+const subcuentaNoVale = (c: { subcuentaCodigo?: string; subcuentaValida?: boolean }) =>
+  typeof c.subcuentaValida === 'boolean' ? !c.subcuentaValida : !!c.subcuentaCodigo && !esSubcuentaDeBanco(c.subcuentaCodigo);
+
 const fecha = (iso: string) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString('es-ES') : '');
 /** Hoy en España (toISOString da la fecha en UTC: de 00:00 a 02:00 en España saldría ayer). */
 const hoy = () => hoyIso();
@@ -155,6 +166,9 @@ const TEXTOS_DEVOLUCION_CLIENTE = {
   nada: 'Todavía no hay devoluciones.',
   sinBancos: 'No hay cuentas bancarias activas: créalas en Tesorería para devolver por banco.',
 } as const;
+
+/** Sin cuentas bancarias y sin poder darlas de alta (eso es del administrador de la empresa). */
+const SIN_BANCOS_SIN_ALTA = 'No hay cuentas bancarias activas: pide al administrador que dé de alta la cuenta del banco.';
 
 /** Textos según el tipo y si es un abono (devoluciones en vez de cobros o pagos). */
 const textosDe = (tipo: Tipo, abono: boolean) => (!abono ? TEXTOS[tipo] : tipo === 'GASTO' ? TEXTOS_ABONO : TEXTOS_DEVOLUCION_CLIENTE);
@@ -527,6 +541,8 @@ function ModalCobro({
   const [errorCuentas, setErrorCuentas] = useState(false);
   // Dar de alta una cuenta bancaria es del administrador de la empresa (el servidor pide admin:empresa).
   const [puedeCrearBanco] = useState(() => tieneAlgunPermiso(getUser(), ['admin:empresa']));
+  // Tesoreria > Cuentas bancarias solo se enlaza a quien puede entrar alli.
+  const [puedeIrATesoreria] = useState(() => tieneAlgunPermiso(getUser(), ['tesoreria:read', 'tesoreria:write']));
   const [avisoCuenta, setAvisoCuenta] = useState('');
   const cajaRef = useRef<HTMLDivElement>(null);
   const fechaRef = useRef<HTMLInputElement>(null);
@@ -609,7 +625,9 @@ function ModalCobro({
 
   // Cuenta elegida con una subcuenta que no es de bancos: hay que cambiarla en Tesorería antes.
   const cuentaElegida = cuentas?.find((c) => c.id === medio);
-  const subcuentaMala = cuentaElegida && !esSubcuentaDeBanco(cuentaElegida.subcuentaCodigo) ? cuentaElegida.subcuentaCodigo : null;
+  const subcuentaMala = !!cuentaElegida && subcuentaNoVale(cuentaElegida);
+  // El codigo solo se cita si ha llegado (Ventas, Compras y Nominas no lo reciben).
+  const codigoMala = subcuentaMala ? cuentaElegida?.subcuentaCodigo : undefined;
 
   // Vista previa del cobro en divisa (el servidor hace el calculo definitivo).
   const valor = parseImporte(importe);
@@ -665,7 +683,11 @@ function ModalCobro({
     }
     if (subcuentaMala) {
       selectRef.current?.focus();
-      return setError(`La cuenta elegida tiene la subcuenta «${subcuentaMala}», que no es de bancos. Cámbiala en Tesorería > Cuentas bancarias o elige otra.`);
+      return setError(
+        `${codigoMala ? `La cuenta elegida tiene la subcuenta «${codigoMala}», que no es de bancos.` : 'La subcuenta contable de la cuenta elegida no es de bancos.'} ${
+          puedeIrATesoreria ? 'Cámbiala en Tesorería > Cuentas bancarias o elige otra.' : 'Pide al administrador que la corrija o elige otra.'
+        }`,
+      );
     }
     const divisa: Record<string, number> = {};
     if (enDivisa) {
@@ -781,7 +803,7 @@ function ModalCobro({
               )}
               {cuentas.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {(c.bancoNombre || 'Banco')} · {c.iban.slice(-4).padStart(8, '•')} ({c.subcuentaCodigo}) · {c.moneda ?? 'EUR'}
+                  {(c.bancoNombre || 'Banco')} · {c.iban.slice(-4).padStart(8, '•')}{c.subcuentaCodigo ? ` (${c.subcuentaCodigo})` : ''} · {c.moneda ?? 'EUR'}
                 </option>
               ))}
               <option value="CAJA">Caja / efectivo (570)</option>
@@ -799,11 +821,20 @@ function ModalCobro({
           )}
           {subcuentaMala && (
             <p id="cobro-cuenta-mala" role="alert" className="mt-1 text-xs text-red-700">
-              Esta cuenta tiene la subcuenta «{subcuentaMala}», que no es de bancos, y no se puede apuntar ahí. Cámbiala por una 572 en{' '}
-              <Link href={RUTA_CUENTAS_BANCARIAS} className="font-medium underline">
-                Tesorería &gt; Cuentas bancarias
-              </Link>{' '}
-              o elige otra.
+              {codigoMala
+                ? `Esta cuenta tiene la subcuenta «${codigoMala}», que no es de bancos, y no se puede apuntar ahí.`
+                : 'La subcuenta contable de esta cuenta no es de bancos y no se puede apuntar ahí.'}{' '}
+              {puedeIrATesoreria ? (
+                <>
+                  Cámbiala por una 572 en{' '}
+                  <Link href={RUTA_CUENTAS_BANCARIAS} className="font-medium underline">
+                    Tesorería &gt; Cuentas bancarias
+                  </Link>{' '}
+                  o elige otra.
+                </>
+              ) : (
+                'Pide al administrador que la corrija o elige otra.'
+              )}
             </p>
           )}
           {errorCuentas && (
@@ -812,7 +843,7 @@ function ModalCobro({
             </p>
           )}
           {cuentas && cuentas.length === 0 && !errorCuentas && (alContado ? (
-            <p className="mt-1 text-xs text-slate-500">{t.sinBancos}</p>
+            <p className="mt-1 text-xs text-slate-500">{puedeCrearBanco ? t.sinBancos : SIN_BANCOS_SIN_ALTA}</p>
           ) : (
             <AltaCuentaBanco aviso={avisoSinBanco} puedeCrear={puedeCrearBanco} onCreada={alCrearCuenta} />
           ))}
@@ -898,8 +929,8 @@ function ModalCobro({
 
 /**
  * Toca cobrar o pagar por banco y la empresa no tiene ninguna cuenta bancaria:
- * lo dice y, con permiso de Tesorería, deja darla de alta aquí mismo (IBAN y
- * banco; el servidor le pone su subcuenta 572). Sin permiso, enlaza a Tesorería.
+ * lo dice y, al administrador de la empresa, le deja darla de alta aquí mismo
+ * (IBAN y banco; el servidor le pone su subcuenta 572). Al resto, que se lo pida.
  */
 function AltaCuentaBanco({ aviso, puedeCrear, onCreada }: { aviso: string; puedeCrear: boolean; onCreada: (c: CuentaCreada) => void }) {
   const [iban, setIban] = useState('');
@@ -1009,8 +1040,7 @@ function AltaCuentaBanco({ aviso, puedeCrear, onCreada }: { aviso: string; puede
         </form>
       ) : (
         <p className="mt-2 text-xs text-amber-800">
-          Darla de alta pide permiso de Tesorería, y no lo tienes: pídeselo al administrador de la empresa o que la dé de alta quien lo tenga, en {enlace}. Si
-          fue en efectivo, elige «Caja / efectivo» en la lista.
+          Pide al administrador de la empresa que dé de alta la cuenta del banco. Si fue en efectivo, elige «Caja / efectivo» en la lista.
         </p>
       )}
     </div>

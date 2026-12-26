@@ -426,6 +426,8 @@ function Importar({ onImportado }: { onImportado: (texto: string) => void }) {
   const [vista, setVista] = useState<VistaImportacion | null>(null);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // La columna de coste solo se lee del Excel a quien ve el coste (Compras o Contabilidad).
+  const [veCoste] = useState(() => tieneAlgunPermiso(getUser(), ['compras:read', 'contabilidad:read']));
   const input = useRef<HTMLInputElement>(null);
 
   const enviar = (f: File, vistaPrevia: boolean) => {
@@ -541,7 +543,7 @@ function Importar({ onImportado }: { onImportado: (texto: string) => void }) {
 
       <div className="text-xs text-slate-500">
         <p className="font-medium text-slate-600">Columnas que se reconocen (en cualquier orden):</p>
-        <p>Código · Descripción · Familia · Precio (o PVP) · IVA · Unidad · Tipo (producto/servicio) · Precio de compra · Cuenta de ventas.</p>
+        <p>Código · Descripción · Familia · Precio (o PVP) · IVA · Unidad · Tipo (producto/servicio){veCoste ? ' · Precio de compra' : ''} · Cuenta de ventas.</p>
         <p className="mt-1">Si un código ya existe, se actualiza. Si una familia no existe, se crea.</p>
       </div>
     </div>
