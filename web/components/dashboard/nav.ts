@@ -100,7 +100,19 @@ export const NAV_GROUPS: NavGroup[] = [
           'GET /companies/:id/ingresos-extractor/lecturas/:id',
           'POST /companies/:id/ingresos-extractor/confirmar',
         ],
-        requiredRoles: ['ventas:read', 'contabilidad:read'],
+        // Subir y registrar piden ventas:write en el servidor (como el lector de gastos con compras:write).
+        requiredRoles: ['ventas:write'],
+      },
+      {
+        // Camino de Ventas a lo que sus clientes deben de 2026 sin pasar por «Traer la contabilidad»
+        // (que pide contabilidad:read). El servidor da las de cobro con ventas:read.
+        label: 'Cobros pendientes de 2026',
+        slug: 'ventas/pendientes-2026',
+        soloEspana: true,
+        description: 'Facturas de 2026 que los clientes tenían sin pagar a 31 de diciembre, según la contabilidad de la gestoría.',
+        implemented: true,
+        endpoints: ['GET /companies/:id/arranque/partidas?tipo=COBRO', 'GET /companies/:id/arranque/partidas/:id'],
+        requiredRoles: ['ventas:read'],
       },
     ],
   },
@@ -313,7 +325,8 @@ export const NAV_GROUPS: NavGroup[] = [
           'POST /companies/:id/treasury/bank-accounts/:accountId/statements',
           'GET /companies/:id/treasury/bank-accounts/:accountId/movements',
         ],
-        requiredRoles: ['tesoreria:read', 'tesoreria:write'],
+        // Solo sirve para subir: a quien solo consulta no se le ofrece (bloque 7, A2).
+        requiredRoles: ['tesoreria:write'],
       },
       {
         label: 'Conciliación',

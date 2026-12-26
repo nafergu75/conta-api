@@ -59,13 +59,16 @@ function Arranque() {
     <div className="mx-auto max-w-5xl space-y-5 px-4 pb-24 pt-6 md:px-8">
       <div>
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Traer la contabilidad de {A}</h1>
-          <Tooltip text={`Si la gestoría lleva la contabilidad de ${A} en su programa (a3, ContaPlus, Sage, Holded, Contasol, Monitor...), sube aquí sus ficheros y la app empieza ${E} con los mismos saldos, cuentas, clientes y proveedores.`} />
+          {/* Sin contabilidad:read solo se ven las pendientes: ni el titulo ni la subida de ficheros van con el. */}
+          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">{puedeLeer ? `Traer la contabilidad de ${A}` : `Facturas de ${A} pendientes`}</h1>
+          {puedeLeer && <Tooltip text={`Si la gestoría lleva la contabilidad de ${A} en su programa (a3, ContaPlus, Sage, Holded, Contasol, Monitor...), sube aquí sus ficheros y la app empieza ${E} con los mismos saldos, cuentas, clientes y proveedores.`} />}
         </div>
-        <p className="mt-2 text-slate-600">
-          Sube de una vez los ficheros que te dé la gestoría. La app reconoce cada uno, te enseña lo que ha encontrado y, con una sola confirmación, deja {E} listo para
-          empezar.
-        </p>
+        {puedeLeer && (
+          <p className="mt-2 text-slate-600">
+            Sube de una vez los ficheros que te dé la gestoría. La app reconoce cada uno, te enseña lo que ha encontrado y, con una sola confirmación, deja {E} listo para
+            empezar.
+          </p>
+        )}
       </div>
 
       {espanola === false ? (
