@@ -33,10 +33,14 @@ export interface UsuarioEmpresa {
   };
 }
 
-/** Respuesta de POST /usuarios. La contraseña solo viene con un usuario nuevo, y solo esta vez. */
+/**
+ * Respuesta de POST /usuarios. La contraseña viene con un usuario nuevo y, si el
+ * correo ya tenía usuario, cuando el servidor se la ha restablecido al darle el
+ * acceso (no consta que la conozca solo él). Solo esta vez.
+ */
 export type ResultadoAltaUsuario =
   | { usuarioNuevo: true; usuario: UsuarioEmpresa; contrasenaProvisional: string }
-  | { usuarioNuevo: false; usuario: UsuarioEmpresa };
+  | { usuarioNuevo: false; usuario: UsuarioEmpresa; contrasenaProvisional?: string };
 
 /** Respuesta de POST /usuarios/:userId/contrasena-provisional. */
 export interface ResultadoNuevaContrasena {
