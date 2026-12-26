@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte } from '@/lib/moneda';
 
 /**
@@ -49,6 +50,11 @@ export default function ProformasPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [filtro, setFiltro] = useState('');
+  // Dar de alta pide ventas:write en el servidor: a quien solo consulta no se le ofrece el botón.
+  const [puedeCrear, setPuedeCrear] = useState(false);
+  useEffect(() => {
+    setPuedeCrear(tieneAlgunPermiso(getUser(), ['ventas:write']));
+  }, []);
 
   const cargar = useCallback(async () => {
     setLoading(true);
@@ -81,12 +87,14 @@ export default function ProformasPage() {
       <header className="sticky top-0 z-40 h-16 bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 md:px-8 h-full flex items-center justify-between gap-3">
           <h1 className="font-semibold text-slate-900">Facturas proforma</h1>
-          <button
-            onClick={nueva}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent-600 text-white text-sm font-semibold rounded-lg hover:bg-accent-700 active:scale-[0.98] transition-all"
-          >
-            <Plus size={16} weight="bold" /> Nueva proforma
-          </button>
+          {puedeCrear && (
+            <button
+              onClick={nueva}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent-600 text-white text-sm font-semibold rounded-lg hover:bg-accent-700 active:scale-[0.98] transition-all"
+            >
+              <Plus size={16} weight="bold" /> Nueva proforma
+            </button>
+          )}
         </div>
       </header>
 
@@ -159,7 +167,7 @@ export default function ProformasPage() {
               <p className="text-sm text-slate-500 mb-4">
                 {proformas.length ? 'Prueba con otro término o estado' : 'Haz una proforma para enviar al cliente antes de facturar'}
               </p>
-              {!proformas.length && (
+              {!proformas.length && puedeCrear && (
                 <button
                   onClick={nueva}
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-accent-600 hover:text-accent-700"

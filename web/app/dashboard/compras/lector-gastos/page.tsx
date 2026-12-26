@@ -99,6 +99,7 @@ function sinTipoDocumento(info: InfoLectura): InfoLectura {
 
 export default function LectorGastosPage() {
   const puedeEscribir = tieneAlgunPermiso(getUser(), ['compras:write']);
+  const puedeNominas = tieneAlgunPermiso(getUser(), ['nominas:read']);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [archivo, setArchivo] = useState<File | null>(null);
@@ -676,10 +677,16 @@ export default function LectorGastosPage() {
                 <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
                   <p>
                     {tipoDocumento === 'nomina' ? 'Parece una nómina' : 'Parecen unos seguros sociales'}: si la empresa lleva sus nóminas en la app, no se registra como factura de gasto.{' '}
-                    <Link href="/dashboard/nominas" className="font-semibold underline">
-                      Ve a Nóminas
-                    </Link>
-                    , importa el Excel de la gestoría y guarda allí este PDF.
+                    {puedeNominas ? (
+                      <>
+                        <Link href="/dashboard/nominas" className="font-semibold underline">
+                          Ve a Nóminas
+                        </Link>
+                        , importa el Excel de la gestoría y guarda allí este PDF.
+                      </>
+                    ) : (
+                      'Pásaselo a quien lleva las nóminas de la empresa.'
+                    )}
                   </p>
                   <p>
                     Si no lo es (por ejemplo, la cuota de autónomos del administrador, o una empresa sin trabajadores),{' '}

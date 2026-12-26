@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { WarningCircle } from '@phosphor-icons/react';
 import { apiFetch, companyPath } from '@/lib/api';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 
 /**
  * Datos que faltan para que la factura (y su PDF) salga completa, con enlace a
@@ -11,10 +12,10 @@ import { apiFetch, companyPath } from '@/lib/api';
  * para emitir; el resto mejora la factura.
  */
 const TEXTOS: Record<string, { texto: string; href: string; enlace: string }> = {
-  EMISOR_DENOMINACION: { texto: 'Falta la denominación (razón social) de tu empresa.', href: '/dashboard/registro-mercantil', enlace: 'Datos de la sociedad' },
-  EMISOR_NIF: { texto: 'Falta el NIF de tu empresa.', href: '/dashboard/registro-mercantil', enlace: 'Datos de la sociedad' },
-  EMISOR_DOMICILIO: { texto: 'Falta el domicilio de tu empresa.', href: '/dashboard/registro-mercantil', enlace: 'Datos de la sociedad' },
-  EMISOR_LOGO: { texto: 'Puedes añadir el logo de tu empresa.', href: '/dashboard/registro-mercantil', enlace: 'Subir logo' },
+  EMISOR_DENOMINACION: { texto: 'Falta la denominación (razón social) de tu empresa.', href: '/dashboard/empresa', enlace: 'Datos de la empresa' },
+  EMISOR_NIF: { texto: 'Falta el NIF de tu empresa.', href: '/dashboard/empresa', enlace: 'Datos de la empresa' },
+  EMISOR_DOMICILIO: { texto: 'Falta el domicilio de tu empresa.', href: '/dashboard/empresa', enlace: 'Datos de la empresa' },
+  EMISOR_LOGO: { texto: 'Puedes añadir el logo de tu empresa.', href: '/dashboard/empresa', enlace: 'Subir logo' },
   CLIENTE_DIRECCION: { texto: 'El cliente no tiene dirección completa.', href: '/dashboard/clientes', enlace: 'Ficha del cliente' },
   CUENTA_BANCARIA: { texto: 'Para cobrar por transferencia, da de alta tu cuenta bancaria y saldrá el IBAN.', href: '/dashboard/tesoreria/cuentas', enlace: 'Cuentas bancarias' },
   // Divisas
@@ -32,6 +33,10 @@ const TEXTOS: Record<string, { texto: string; href: string; enlace: string }> = 
   RETENCION_NO_RESIDENTE: { texto: 'A un cliente no residente no se le aplica retención de IRPF.', href: '', enlace: '' },
   F2_NO_PERMITIDA: { texto: 'Este tipo de operación no admite factura simplificada: usa la completa (F1).', href: '', enlace: '' },
 };
+
+/** Lo que lee del aviso de la cuenta bancaria quien no puede entrar en Tesorería > Cuentas bancarias. */
+const CUENTA_BANCARIA_SIN_TESORERIA =
+  'Para cobrar por transferencia hace falta la cuenta del banco: pide al administrador que la dé de alta y saldrá el IBAN.';
 
 /** Aviso que ya enseña este bloque (la ficha no lo repite con los avisos de guardar una rectificativa). */
 export const esAvisoDeLaFicha = (codigo: string): boolean => codigo in TEXTOS;
@@ -53,6 +58,12 @@ const OBLIGATORIOS = new Set([
 
 export function AvisosFactura({ facturaId }: { facturaId: string }) {
   const [avisos, setAvisos] = useState<string[]>([]);
+  // Tesorería > Cuentas bancarias pide tesoreria:read o tesoreria:write: sin eso no se enlaza.
+  const [puedeIrATesoreria, setPuedeIrATesoreria] = useState(false);
+
+  useEffect(() => {
+    setPuedeIrATesoreria(tieneAlgunPermiso(getUser(), ['tesoreria:read', 'tesoreria:write']));
+  }, []);
 
   useEffect(() => {
     apiFetch<{ avisos: string[] }>(companyPath(`/income-invoices/${facturaId}/avisos`))
@@ -78,10 +89,11 @@ export function AvisosFactura({ facturaId }: { facturaId: string }) {
         {avisos.map((a) => {
           const t = TEXTOS[a];
           if (!t) return null;
+          const sinTesoreria = a === 'CUENTA_BANCARIA' && !puedeIrATesoreria;
           return (
             <li key={a} className="list-disc">
-              {t.texto}{' '}
-              {t.href && (
+              {sinTesoreria ? CUENTA_BANCARIA_SIN_TESORERIA : t.texto}{' '}
+              {t.href && !sinTesoreria && (
                 <Link href={t.href} className="font-medium underline">
                   {t.enlace}
                 </Link>

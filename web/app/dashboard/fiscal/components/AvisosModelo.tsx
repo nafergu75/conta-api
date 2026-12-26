@@ -1,11 +1,16 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Info, Warning } from '@phosphor-icons/react';
 import { anioEspana } from '@/lib/anios';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 
-/** Avisos del calculo en ambar; los de nominas, con enlace a Nominas del mes. */
+/** Avisos del calculo en ambar; los de nominas, con enlace a Nominas del mes para quien puede entrar en Nominas. */
 export function AvisosModelo({ avisos, ejercicio, mes }: { avisos?: string[]; ejercicio: number; mes?: number }) {
+  // Se lee tras montar: en el servidor no hay sesion.
+  const [puedeNominas, setPuedeNominas] = useState(false);
+  useEffect(() => setPuedeNominas(tieneAlgunPermiso(getUser(), ['nominas:read'])), []);
   if (!avisos?.length) return null;
   const conNominas = avisos.some((a) => /nómina/i.test(a));
   return (
@@ -17,7 +22,7 @@ export function AvisosModelo({ avisos, ejercicio, mes }: { avisos?: string[]; ej
           </li>
         ))}
       </ul>
-      {conNominas && (
+      {conNominas && puedeNominas && (
         <Link href={mes ? `/dashboard/nominas?ejercicio=${ejercicio}&mes=${mes}` : '/dashboard/nominas'} className="inline-block font-medium underline">
           Ir a Nóminas
         </Link>

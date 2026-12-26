@@ -38,6 +38,7 @@ export default function GastoDetailPage() {
   const puedePagar = tieneAlgunPermiso(user, ['compras:write', 'contabilidad:write']);
   const puedeContabilizar = tieneAlgunPermiso(user, ['contabilidad:write']);
   const veContabilidad = tieneAlgunPermiso(user, ['contabilidad:read', 'contabilidad:write']);
+  const veImpuestos = tieneAlgunPermiso(user, ['impuestos:read', 'impuestos:write']);
 
   const [gasto, setGasto] = useState<GastoDetalle | null>(null);
   const [loading, setLoading] = useState(true);
@@ -165,7 +166,7 @@ export default function GastoDetailPage() {
       {gasto.rectificar303 && !anulada && (
         <div role="note" className="mb-4 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           <p>{gasto.rectificar303.aviso}</p>
-          {gasto.rectificar303.enlace && (
+          {gasto.rectificar303.enlace && veImpuestos && (
             <Link href={gasto.rectificar303.enlace} className="self-start font-semibold underline">
               Ver el 303 del {textoPeriodoModelo(gasto.rectificar303.ejercicio, gasto.rectificar303.periodo)}
             </Link>

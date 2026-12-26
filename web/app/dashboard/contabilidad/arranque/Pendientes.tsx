@@ -265,8 +265,10 @@ export function Pendientes({ solo }: { solo?: 'COBRO' | 'PAGO' } = {}) {
       <Bloque titulo={`Facturas de ${A} pendientes`}>
         <p className="text-sm text-slate-600">
           Las que la gestoría dejó {tipoFijo === 'COBRO' ? 'por cobrar' : tipoFijo === 'PAGO' ? 'por pagar' : 'por cobrar o por pagar'} a 31-12-{A}.{' '}
-          {tipoFijo === 'COBRO' ? 'Se cobran' : tipoFijo === 'PAGO' ? 'Se pagan' : 'Se cobran y se pagan'} aquí o casándolas en la conciliación del banco. Su IVA ya está en {A}: no
-          salen en los modelos de {A + 1}.
+          {puedeEscribir
+            ? `${tipoFijo === 'COBRO' ? 'Se cobran' : tipoFijo === 'PAGO' ? 'Se pagan' : 'Se cobran y se pagan'} aquí o casándolas en la conciliación del banco.`
+            : `${tipoFijo === 'COBRO' ? 'Las cobra' : tipoFijo === 'PAGO' ? 'Las paga' : 'Las cobra y las paga'} quien lleva Tesorería; aquí ves lo que queda pendiente.`}{' '}
+          Su IVA ya está en {A}: no salen en los modelos de {A + 1}.
         </p>
         {tot && (
           <div className="mt-3">

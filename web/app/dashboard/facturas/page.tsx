@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte } from '@/lib/moneda';
 import { ETIQUETA_CORTA, useContextoFiscal } from '@/lib/fiscal';
 import { useRedSeguridad } from '@/lib/verifactu';
@@ -78,6 +79,11 @@ export default function FacturasPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
+  // Dar de alta pide ventas:write en el servidor: a quien solo consulta no se le ofrece el botón.
+  const [puedeCrear, setPuedeCrear] = useState(false);
+  useEffect(() => {
+    setPuedeCrear(tieneAlgunPermiso(getUser(), ['ventas:write']));
+  }, []);
   const monedaCuenta = useContextoFiscal().contexto?.monedaCuenta ?? 'EUR';
   // VERI*FACTU: aviso el mes previo y, desde la fecha legal (hoy 6-10-2028), si ya no se puede emitir.
   const redSeguridad = useRedSeguridad();
@@ -139,12 +145,14 @@ export default function FacturasPage() {
       <header className="sticky top-0 z-40 h-16 bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 md:px-8 h-full flex items-center justify-between">
           <h1 className="font-semibold text-slate-900">Facturas de ingreso</h1>
-          <button
-            onClick={() => router.push('/dashboard/facturas/nueva')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent-600 text-white text-sm font-semibold rounded-lg hover:bg-accent-700 active:scale-[0.98] transition-all"
-          >
-            <Plus size={16} weight="bold" /> Nueva factura
-          </button>
+          {puedeCrear && (
+            <button
+              onClick={() => router.push('/dashboard/facturas/nueva')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent-600 text-white text-sm font-semibold rounded-lg hover:bg-accent-700 active:scale-[0.98] transition-all"
+            >
+              <Plus size={16} weight="bold" /> Nueva factura
+            </button>
+          )}
         </div>
       </header>
 
@@ -253,12 +261,14 @@ export default function FacturasPage() {
                     ? 'Elige otro año o «Todos los años», o crea una factura nueva'
                     : 'Crea la primera factura para comenzar'}
               </p>
-              <button
-                onClick={() => router.push('/dashboard/facturas/nueva')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-accent-600 hover:text-accent-700"
-              >
-                <Plus size={16} /> Nueva factura
-              </button>
+              {puedeCrear && (
+                <button
+                  onClick={() => router.push('/dashboard/facturas/nueva')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-accent-600 hover:text-accent-700"
+                >
+                  <Plus size={16} /> Nueva factura
+                </button>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">
