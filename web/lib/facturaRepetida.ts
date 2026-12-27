@@ -35,3 +35,20 @@ export function textoPosibleRepetida(p: PosibleRepetidaGasto): string {
   const otras = p.otras > 0 ? ` Hay ${p.otras} más con el mismo proveedor, importe y fecha.` : '';
   return `Puede que esta factura ya esté grabada: es del mismo proveedor${p.proveedor ? ` (${p.proveedor})` : ''}, con el mismo importe y la misma fecha que la ${p.numeroCompleto} (${datos}).${otras}`;
 }
+
+/**
+ * B8-DUP-01. La consulta del alta y la corrección a mano: ¿hay ya grabada una
+ * factura de ese proveedor con el mismo total a pagar y la misma fecha? null si
+ * no toca preguntar: en el lector (ya lo dice la lectura), sin proveedor dado de
+ * alta, sin fecha o sin total. `total` es el total a pagar (base + IVA − retención),
+ * con su signo en un abono; `facturaId`, la factura que se está corrigiendo.
+ */
+export function rutaPosibleRepetida(d: { modo: 'alta' | 'editar' | 'lector'; proveedorId: string | null; fecha: string; total: number; numero: string; facturaId?: string }): string | null {
+  if (d.modo === 'lector' || !d.proveedorId || !/^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) return null;
+  const centimos = Math.round(d.total * 100);
+  if (!Number.isFinite(centimos) || centimos === 0) return null;
+  const q = new URLSearchParams({ supplierId: d.proveedorId, fecha: d.fecha, total: (centimos / 100).toFixed(2) });
+  if (d.numero.trim()) q.set('numero', d.numero.trim());
+  if (d.modo === 'editar' && d.facturaId) q.set('excluirId', d.facturaId);
+  return `/expense-invoices/posible-repetida?${q.toString()}`;
+}
