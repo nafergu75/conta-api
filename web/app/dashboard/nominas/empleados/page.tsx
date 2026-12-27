@@ -174,9 +174,14 @@ export default function EmpleadosPage() {
                         Faltan datos del 190
                       </span>
                     )}
+                    {e.datoIlegible && (
+                      <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-700" title="El número de afiliación o la discapacidad de esta ficha no se pueden leer. Avisa a quien administra la aplicación.">
+                        Datos protegidos ilegibles
+                      </span>
+                    )}
                     <span className="block font-mono text-xs text-slate-500">{e.nif}</span>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2 font-mono text-xs">{e.naf ?? '—'}</td>
+                  <td className="whitespace-nowrap px-4 py-2 font-mono text-xs">{e.naf ?? (e.datoIlegible ? 'No se puede leer' : '—')}</td>
                   <td className="px-4 py-2">
                     {textoContrato(e.tipoContrato)}
                     {e.jornadaParcial && <span className="block text-xs text-slate-500">jornada parcial</span>}
@@ -258,6 +263,8 @@ function EmpleadoModal({ empleado, onCerrar, onGuardado }: { empleado: Empleado 
   });
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
+  // Ficha con un dato cifrado que no se abre: el servidor no deja guardarla (409), así que se avisa antes.
+  const ilegible = empleado?.datoIlegible === true;
   // Abierto si al trabajador le falta algo para el 190 (los que llegan del Excel no traen provincia ni año).
   const [abrir190] = useState(() => !!empleado && faltan190(empleado).length > 0);
   const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
@@ -265,6 +272,7 @@ function EmpleadoModal({ empleado, onCerrar, onGuardado }: { empleado: Empleado 
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (ilegible) return;
     setError('');
     const pct = f.porcentajeIrpfActual.trim() === '' ? null : aNumero(f.porcentajeIrpfActual);
     if (pct !== null && !(pct >= 0 && pct <= 100)) return setError('El % de IRPF tiene que estar entre 0 y 100.');
@@ -302,6 +310,12 @@ function EmpleadoModal({ empleado, onCerrar, onGuardado }: { empleado: Empleado 
   return (
     <Modal titulo={empleado ? empleado.nombreCompleto : 'Nuevo trabajador'} onCerrar={onCerrar} ancho="max-w-2xl">
       <form onSubmit={guardar} className="space-y-5">
+        {ilegible && (
+          <Alerta tipo="aviso">
+            No se pueden leer los datos protegidos de este trabajador (número de afiliación o discapacidad): aquí salen vacíos. La ficha no se puede guardar desde esta pantalla, para no
+            borrarlos. Avisa a quien administra la aplicación.
+          </Alerta>
+        )}
         <div className="grid gap-3 sm:grid-cols-6">
           <div className="sm:col-span-2">
             <label htmlFor="em-nif" className={etiqueta}>
@@ -449,7 +463,7 @@ function EmpleadoModal({ empleado, onCerrar, onGuardado }: { empleado: Empleado 
           <button type="button" onClick={onCerrar} disabled={guardando} className={botonSecundario}>
             Cancelar
           </button>
-          <button type="submit" disabled={guardando} className={boton}>
+          <button type="submit" disabled={guardando || ilegible} className={boton}>
             {guardando ? 'Guardando...' : empleado ? 'Guardar' : 'Dar de alta'}
           </button>
         </div>

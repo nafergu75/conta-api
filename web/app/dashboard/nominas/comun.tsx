@@ -95,6 +95,8 @@ export interface Empleado {
   subcuenta465: string | null;
   activo: boolean;
   observaciones: string | null;
+  /** Solo en el listado: el NAF o la discapacidad están cifrados y no se abren (salen a null). Ver o guardar esa ficha da 409. */
+  datoIlegible?: true;
 }
 
 export interface Totales {
