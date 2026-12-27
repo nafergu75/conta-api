@@ -129,7 +129,7 @@ export default function CierreEjercicioPage() {
   };
 
   const deshacer = async () => {
-    if (!window.confirm(`Se anularán la regularización y el cierre del ${ejercicio} y la apertura del ${ejercicio + 1}, y el ejercicio volverá a estar abierto. ¿Continuar?`)) return;
+    if (!window.confirm(`Se anularán la regularización y el cierre del ${ejercicio} y la apertura del ${ejercicio + 1}, y el ejercicio volverá a estar abierto. Los meses del ${ejercicio} seguirán bloqueados: para apuntar en uno tendrás que desbloquearlo en Configuración > Ejercicios y periodos. ¿Continuar?`)) return;
     setOcupado(true);
     setError('');
     try {
@@ -140,7 +140,7 @@ export default function CierreEjercicioPage() {
         retiradas > 0
           ? ` ${retiradas === 1 ? '1 versión de las cuentas anuales ha quedado' : `${retiradas} versiones de las cuentas anuales han quedado`} en borrador: genera una nueva tras volver a cerrar.`
           : '';
-      setAviso(`Cierre del ${ejercicio} deshecho: ${r.anulados} asientos anulados. El ejercicio vuelve a estar abierto.${avisoCuentas}`);
+      setAviso(`Cierre del ${ejercicio} deshecho: ${r.anulados} asientos anulados. El ejercicio vuelve a estar abierto. Sus meses siguen bloqueados: desbloquea en Configuración > Ejercicios y periodos el que tengas que corregir.${avisoCuentas}`);
       aniosEmpresa.recargar();
       await cargar();
     } catch (e) {
