@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ClockCounterClockwise, Info, WarningCircle } from '@phosphor-icons/react';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { arranqueApi, type AvisoArranque as Aviso } from '@/lib/arranque';
 
 /**
@@ -12,11 +13,21 @@ import { arranqueApi, type AvisoArranque as Aviso } from '@/lib/arranque';
  *  - azul, invitación a traerla antes del primer cliente o proveedor.
  * No pinta nada si el servidor no tiene nada que avisar o si falla (el resto
  * del panel sigue igual). Solo lo pide quien tiene Contabilidad «Ver».
+ * El boton invita a hacer algo solo a quien puede: traer o completar pide
+ * Contabilidad «Modificar» y seguir o deshacer, ser administrador de la
+ * empresa. El resto lee «Ver el estado» (misma pantalla, en lectura).
  */
 export function AvisoArranque() {
   const [aviso, setAviso] = useState<Aviso | null>(null);
+  // Lo que deja hacer su acceso (se lee al montar: la sesion vive en el navegador).
+  const [puede, setPuede] = useState({ traer: false, aplicar: false });
 
   useEffect(() => {
+    const user = getUser();
+    setPuede({
+      traer: tieneAlgunPermiso(user, ['contabilidad:write']),
+      aplicar: tieneAlgunPermiso(user, ['admin:empresa']),
+    });
     let vivo = true;
     arranqueApi
       .aviso()
@@ -39,6 +50,7 @@ export function AvisoArranque() {
       : aviso.nivel === 'FALTAN_DATOS'
         ? { caja: 'border-amber-200 bg-amber-50', texto: 'text-amber-900', icono: <ClockCounterClockwise size={22} className="shrink-0 text-amber-600" />, boton: 'Completar los datos' }
         : { caja: 'border-sky-200 bg-sky-50', texto: 'text-sky-900', icono: <Info size={22} className="shrink-0 text-sky-600" />, boton: 'Traer la contabilidad' };
+  const boton = (aviso.nivel === 'A_MEDIAS' ? puede.aplicar : puede.traer) ? estilo.boton : 'Ver el estado';
   const resto = aviso.total - aviso.puntos.length;
 
   return (
@@ -64,7 +76,7 @@ export function AvisoArranque() {
           href={aviso.enlace}
           className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
         >
-          {estilo.boton} <ArrowRight size={16} />
+          {boton} <ArrowRight size={16} />
         </Link>
       </div>
     </section>

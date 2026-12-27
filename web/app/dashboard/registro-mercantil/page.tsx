@@ -122,6 +122,8 @@ interface Cuentas {
     avisosXbrl?: string[];
     xbrl?: string | null;
     xbrlNoGenerado?: string | null;
+    /** Version retirada al deshacer el cierre: el backend ya no sirve su XBRL. */
+    cierreDeshecho?: unknown;
     estados?: { balance?: { descuadre?: number }; sociedad?: { nif?: string } };
   } | null;
 }
@@ -796,7 +798,7 @@ export default function RegistroMercantilPage() {
                             >
                               <DownloadSimple size={16} /> PDF
                             </button>
-                            {c.modelo !== 'NORMAL' && c.dataJson?.xbrl && (
+                            {c.modelo !== 'NORMAL' && c.dataJson?.xbrl && !c.dataJson?.cierreDeshecho && (
                               <button
                                 onClick={() => descargar(`xbrl-${c.id}`, `/annual-accounts/${c.id}/xbrl`, `cuentas-anuales-${ejercicio.label}-v${c.version}.xbrl`)}
                                 className="flex items-center gap-1 font-medium text-blue-600 hover:text-blue-700"

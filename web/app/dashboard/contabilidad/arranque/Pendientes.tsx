@@ -202,10 +202,18 @@ function Detalle({ partida, puedeEscribir, onCerrar, onHecho }: { partida: Parti
  * Facturas de 2026 que la gestoría dejó pendientes a 31-12: lo que queda por
  * cobrar y por pagar, para cobrarlo o pagarlo en 2027. No son facturas de la
  * app: no cuentan para el IVA ni para el 347 de 2027.
+ *
+ * Con «solo» (la pantalla de Ventas, 'COBRO') se queda en ese tipo.
  */
-export function Pendientes() {
+export function Pendientes({ solo }: { solo?: 'COBRO' | 'PAGO' } = {}) {
   const user = getUser();
   const puedeEscribir = tieneAlgunPermiso(user, ['tesoreria:write']);
+  // Lo mismo que da el servidor (partidas.controller): Ventas ve las de cobro; Compras, las de pago;
+  // Tesoreria o Contabilidad, las dos. Lo que no le toca no se pinta (saldria a cero).
+  const verCobros = solo !== 'PAGO' && tieneAlgunPermiso(user, ['ventas:read', 'tesoreria:read', 'contabilidad:read']);
+  const verPagos = solo !== 'COBRO' && tieneAlgunPermiso(user, ['compras:read', 'tesoreria:read', 'contabilidad:read']);
+  // Si solo queda un tipo, no hay nada que elegir en «Qué».
+  const tipoFijo = verCobros && !verPagos ? 'COBRO' : verPagos && !verCobros ? 'PAGO' : '';
   const puedeVender = tieneAlgunPermiso(user, ['ventas:write']);
   /**
    * Abono (rectificativa) de una factura de venta que solo está en la cartera de la gestoría: cita su
@@ -226,12 +234,12 @@ export function Pendientes() {
 
   const cargar = useCallback(async () => {
     try {
-      setDatos(await partidasApi.listar({ tipo, estado, q: busqueda }));
+      setDatos(await partidasApi.listar({ tipo: tipoFijo || tipo, estado, q: busqueda }));
       setError('');
     } catch (e) {
       setError(errorMessage(e));
     }
-  }, [tipo, estado, busqueda]);
+  }, [tipo, tipoFijo, estado, busqueda]);
 
   useEffect(() => {
     cargar();
@@ -256,34 +264,39 @@ export function Pendientes() {
     <div className="space-y-4">
       <Bloque titulo={`Facturas de ${A} pendientes`}>
         <p className="text-sm text-slate-600">
-          Las que la gestoría dejó por cobrar o por pagar a 31-12-{A}. Se cobran y se pagan aquí o casándolas en la conciliación del banco. Su IVA ya está en {A}: no salen en
-          los modelos de {A + 1}.
+          Las que la gestoría dejó {tipoFijo === 'COBRO' ? 'por cobrar' : tipoFijo === 'PAGO' ? 'por pagar' : 'por cobrar o por pagar'} a 31-12-{A}.{' '}
+          {puedeEscribir
+            ? `${tipoFijo === 'COBRO' ? 'Se cobran' : tipoFijo === 'PAGO' ? 'Se pagan' : 'Se cobran y se pagan'} aquí o casándolas en la conciliación del banco.`
+            : `${tipoFijo === 'COBRO' ? 'Las cobra' : tipoFijo === 'PAGO' ? 'Las paga' : 'Las cobra y las paga'} quien lleva Tesorería; aquí ves lo que queda pendiente.`}{' '}
+          Su IVA ya está en {A}: no salen en los modelos de {A + 1}.
         </p>
         {tot && (
           <div className="mt-3">
             <Cifras>
-              <Cifra titulo="Por cobrar" valor={eur.format(tot.cobros.pendiente)} />
-              <Cifra titulo="Facturas por cobrar" valor={tot.cobros.abiertas} />
-              <Cifra titulo="Por pagar" valor={eur.format(tot.pagos.pendiente)} />
-              <Cifra titulo="Facturas por pagar" valor={tot.pagos.abiertas} />
+              {verCobros && <Cifra titulo="Por cobrar" valor={eur.format(tot.cobros.pendiente)} />}
+              {verCobros && <Cifra titulo="Facturas por cobrar" valor={tot.cobros.abiertas} />}
+              {verPagos && <Cifra titulo="Por pagar" valor={eur.format(tot.pagos.pendiente)} />}
+              {verPagos && <Cifra titulo="Facturas por pagar" valor={tot.pagos.abiertas} />}
             </Cifras>
           </div>
         )}
         <form
-          className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_2fr]"
+          className={`mt-4 grid gap-3 ${tipoFijo ? 'sm:grid-cols-[1fr_2fr]' : 'sm:grid-cols-[1fr_1fr_2fr]'}`}
           onSubmit={(e) => {
             e.preventDefault();
             setBusqueda(q.trim());
           }}
         >
-          <label className="block text-xs font-medium text-slate-600">
-            Qué
-            <select className={campo} value={tipo} onChange={(e) => setTipo(e.target.value)}>
-              <option value="">Cobros y pagos</option>
-              <option value="COBRO">Por cobrar</option>
-              <option value="PAGO">Por pagar</option>
-            </select>
-          </label>
+          {!tipoFijo && (
+            <label className="block text-xs font-medium text-slate-600">
+              Qué
+              <select className={campo} value={tipo} onChange={(e) => setTipo(e.target.value)}>
+                <option value="">Cobros y pagos</option>
+                <option value="COBRO">Por cobrar</option>
+                <option value="PAGO">Por pagar</option>
+              </select>
+            </label>
+          )}
           <label className="block text-xs font-medium text-slate-600">
             Estado
             <select className={campo} value={estado} onChange={(e) => setEstado(e.target.value)}>

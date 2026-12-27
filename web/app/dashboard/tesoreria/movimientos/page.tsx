@@ -261,7 +261,7 @@ export default function CobrosPagosPage() {
                   {cuentas.length === 0 ? (
                     <Link href="/dashboard/tesoreria/cuentas" className="font-medium text-blue-600">Añade una cuenta bancaria</Link>
                   ) : (
-                    <Link href="/dashboard/tesoreria/extractos" className="font-medium text-blue-600">Sube un extracto</Link>
+                    puedeEditar && <Link href="/dashboard/tesoreria/extractos" className="font-medium text-blue-600">Sube un extracto</Link>
                   )}
                 </td>
               </tr>

@@ -22,7 +22,8 @@ import {
 } from '@/lib/moneda';
 import { calcularFactura } from '@/lib/divisas';
 import { conDevengoFuera, useContextoFiscal, type AvisoFiscal } from '@/lib/fiscal';
-import { getUser, tieneAlgunPermiso } from '@/lib/auth';
+import { EVENTO_SESION, getUser, tieneAlgunPermiso } from '@/lib/auth';
+import { PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
 import { useCuentasLinea } from '@/lib/subcuentas';
 import { CuentaLinea } from '@/components/contabilidad/CuentaLinea';
 import { hoyEspana, LIMITE_SIMPLIFICADA, useRedSeguridad } from '@/lib/verifactu';
@@ -524,6 +525,19 @@ function idDelCampo(c: string | undefined, esRect: boolean): string | null {
 }
 
 export default function NuevaFacturaPage() {
+  // Emitir (o guardar una proforma) pide ventas:write en el servidor. La sesión vive en el navegador:
+  // se lee tras montar y se vuelve a leer cuando /auth/me la actualiza. null = aún no se sabe.
+  const [puedeEmitir, setPuedeEmitir] = useState<boolean | null>(null);
+  useEffect(() => {
+    const leer = () => setPuedeEmitir(tieneAlgunPermiso(getUser(), ['ventas:write']));
+    leer();
+    window.addEventListener(EVENTO_SESION, leer);
+    return () => window.removeEventListener(EVENTO_SESION, leer);
+  }, []);
+
+  // Sin ese permiso no se pinta el formulario: sus lecturas pasan con contabilidad:read y el 403 llegaría al guardar.
+  if (puedeEmitir === null) return <p className="p-6 text-slate-500">Cargando…</p>;
+  if (!puedeEmitir) return <PantallaSinAcceso titulo="Nueva factura" />;
   return (
     <Suspense fallback={<p className="p-6 text-slate-500">Cargando…</p>}>
       <FormularioFactura />

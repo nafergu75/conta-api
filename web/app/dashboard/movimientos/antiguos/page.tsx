@@ -50,9 +50,12 @@ export default function MovimientosPage() {
   const [error, setError] = useState<string | null>(null);
   // Enlaces para registrar la venta o el gasto como factura, según su acceso (la sesión vive en el navegador).
   const [altas, setAltas] = useState<{ venta: boolean; gasto: boolean }>({ venta: false, gasto: false });
+  // Contabilidad > Movimientos pide contabilidad:read; aquí se entra también con solo Tesorería.
+  const [verMovimientos, setVerMovimientos] = useState(false);
   useEffect(() => {
     const u = getUser();
     setAltas({ venta: tieneAlgunPermiso(u, ['ventas:write']), gasto: tieneAlgunPermiso(u, ['compras:write']) });
+    setVerMovimientos(tieneAlgunPermiso(u, ['contabilidad:read']));
   }, []);
   // Texto del 403 si su acceso no incluye movimientos (null = si lo incluye).
   const [sinAcceso, setSinAcceso] = useState<string | null>(null);
@@ -135,9 +138,9 @@ export default function MovimientosPage() {
       <header className="sticky top-0 z-40 h-16 bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 md:px-8 h-full flex items-center gap-2">
           <Link
-            href="/dashboard/movimientos"
+            href={verMovimientos ? '/dashboard/movimientos' : '/dashboard'}
             className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-            aria-label="Volver a Movimientos"
+            aria-label={verMovimientos ? 'Volver a Movimientos' : 'Volver al resumen'}
           >
             <ArrowLeft size={18} aria-hidden="true" />
           </Link>
@@ -156,10 +159,15 @@ export default function MovimientosPage() {
               <Link href="/dashboard" className="font-medium underline hover:no-underline">
                 Resumen
               </Link>{' '}
-              ni en la contabilidad: los cargos y abonos de los asientos están en{' '}
-              <Link href="/dashboard/movimientos" className="font-medium underline hover:no-underline">
-                Movimientos
-              </Link>
+              ni en la contabilidad
+              {verMovimientos && (
+                <>
+                  : los cargos y abonos de los asientos están en{' '}
+                  <Link href="/dashboard/movimientos" className="font-medium underline hover:no-underline">
+                    Movimientos
+                  </Link>
+                </>
+              )}
               .
             </p>
             {(altas.venta || altas.gasto) && (

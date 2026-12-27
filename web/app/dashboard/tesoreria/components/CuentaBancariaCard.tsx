@@ -21,6 +21,8 @@ interface CuentaBancariaCardProps {
   avisoSubcuenta?: string;
   /** Puede cambiar la subcuenta (permiso de Tesorería). */
   puedeCambiar?: boolean;
+  /** Puede conciliar (tesoreria:write). Sin el, el enlace solo ofrece ver los movimientos. */
+  puedeConciliar?: boolean;
   /** Tras cambiar la subcuenta (para recargar la lista y decirlo). */
   onSubcuentaCambiada?: (subcuentaCodigo: string) => void;
 }
@@ -37,6 +39,7 @@ export function CuentaBancariaCard({
   subcuentaCodigo,
   avisoSubcuenta,
   puedeCambiar = false,
+  puedeConciliar = false,
   onSubcuentaCambiada,
 }: CuentaBancariaCardProps) {
   const estadoClasses = {
@@ -93,7 +96,7 @@ export function CuentaBancariaCard({
         className="inline-flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700"
       >
         <PlusMinus size={16} />
-        Conciliar
+        {puedeConciliar ? 'Conciliar' : 'Ver movimientos'}
         <CaretRight size={14} />
       </Link>
     </div>

@@ -148,7 +148,13 @@ interface ResultadoAcceso {
   personalizado: boolean;
   areas: Areas | null;
   cambiado: boolean;
+  /** Solo si, al darle acceso a una empresa nueva, el servidor le ha restablecido la contraseña. Una vez. */
+  contrasenaProvisional?: string;
 }
+
+/** Aviso que acompaña a la contraseña provisional cuando sale por dar un acceso nuevo. */
+const AVISO_CONTRASENA_POR_ACCESO =
+  ' Por seguridad se le ha creado una contraseña provisional nueva (abajo): la que tenía ya no sirve. Dásela tú.';
 
 type Pestana = 'empresas' | 'usuarios';
 
@@ -1410,11 +1416,15 @@ function PanelUsuario({
    * Sustituye el acceso entero: perfil y permisos (areas null = los del perfil).
    * Con un servidor sin catalogo de permisos se manda solo el perfil.
    */
-  const ponerAcceso = (companyId: string, rol: string, areas: Areas | null) =>
-    apiFetch<ResultadoAcceso>(`${base}/empresas/${encodeURIComponent(companyId)}`, {
+  const ponerAcceso = async (companyId: string, rol: string, areas: Areas | null) => {
+    const r = await apiFetch<ResultadoAcceso>(`${base}/empresas/${encodeURIComponent(companyId)}`, {
       method: 'PUT',
       body: JSON.stringify(catalogo ? { rol, areas } : { rol }),
     });
+    // Al dar acceso a una empresa nueva el servidor puede restablecer la contraseña: se enseña una vez.
+    if (r?.contrasenaProvisional) setProvisional(r.contrasenaProvisional);
+    return r;
+  };
 
   const perfilDelAcceso = (a: AccesoEmpresa) => areasDelPerfil(catalogo, a.rol);
   const guardadas = (a: AccesoEmpresa) => a.areas ?? perfilDelAcceso(a);
@@ -1487,7 +1497,9 @@ function PanelUsuario({
     const ok = await hacer(
       () => ponerAcceso(e.id, nuevoRol, areasParaEnviar(catalogo, nuevoRol, areasNuevas)),
       (r) =>
-        `Acceso a «${e.nombre}» como ${nombrePerfil(nuevoRol)}${r?.personalizado ? ' a medida' : ''}. Si tiene la sesión abierta, lo verá al recargar la página.`,
+        `Acceso a «${e.nombre}» como ${nombrePerfil(nuevoRol)}${r?.personalizado ? ' a medida' : ''}.${
+          r?.contrasenaProvisional ? AVISO_CONTRASENA_POR_ACCESO : ' Si tiene la sesión abierta, lo verá al recargar la página.'
+        }`,
     );
     if (ok) {
       setNuevaEmpresa('');

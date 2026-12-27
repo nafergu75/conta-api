@@ -100,7 +100,7 @@ export default function FormularioUsuario(props: Props) {
   const [correo, setCorreo] = useState<ComprobacionCorreo | null>(null);
   const [comprobando, setComprobando] = useState(false);
   // La contraseña provisional vive SOLO aquí: ni en el navegador ni en la URL.
-  const [creado, setCreado] = useState<{ email: string; contrasena: string; acceso: string } | null>(null);
+  const [creado, setCreado] = useState<{ email: string; contrasena: string; acceso: string; yaExistia?: boolean } | null>(null);
   const consulta = useRef(0);
   const avisoError = useRef<HTMLParagraphElement>(null);
 
@@ -209,6 +209,11 @@ export default function FormularioUsuario(props: Props) {
         if (r.usuarioNuevo) {
           setCreado({ email: r.usuario.email, contrasena: r.contrasenaProvisional, acceso });
           props.onGrabado(companyId, null);
+        } else if (r.contrasenaProvisional) {
+          // Ya tenía usuario y el servidor le ha restablecido la contraseña al darle este acceso:
+          // se enseña una vez, como en un alta. La que tenía ya no sirve.
+          setCreado({ email: r.usuario.email, contrasena: r.contrasenaProvisional, acceso, yaExistia: true });
+          props.onGrabado(companyId, null);
         } else {
           props.onGrabado(companyId, `${r.usuario.email} ya tenía usuario. ${acceso} Su contraseña no ha cambiado.`);
           onClose();
@@ -252,12 +257,18 @@ export default function FormularioUsuario(props: Props) {
 
   if (creado) {
     return (
-      <Modal titulo="Usuario creado" onClose={onClose} confirmarAlCerrar={PREGUNTA_COPIADA} ancho="max-w-lg">
+      <Modal titulo={creado.yaExistia ? 'Acceso dado, con contraseña nueva' : 'Usuario creado'} onClose={onClose} confirmarAlCerrar={PREGUNTA_COPIADA} ancho="max-w-lg">
         <div className="flex flex-col gap-3">
           <p className="flex items-start gap-2 text-sm text-slate-700">
             <CheckCircle size={18} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden />
             <span>{creado.acceso}</span>
           </p>
+          {creado.yaExistia && (
+            <p className="text-sm text-slate-700">
+              Este correo ya tenía usuario. Por seguridad, al darle acceso a otra empresa se le ha creado una contraseña provisional nueva: la que
+              tenía ya no sirve y sus sesiones se han cerrado. Dásela tú.
+            </p>
+          )}
           <p className="text-sm text-slate-600">
             Contraseña provisional de <strong className="break-all font-medium text-slate-900">{creado.email}</strong>:
           </p>
@@ -341,7 +352,7 @@ export default function FormularioUsuario(props: Props) {
                 <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                   <Info size={18} className="mt-0.5 shrink-0" aria-hidden />
                   <span>
-                    Este correo ya tiene usuario: se le dará acceso a esta empresa. No se cambian su nombre, su teléfono ni su contraseña.
+                    Este correo ya tiene usuario: se le dará acceso a esta empresa. No se cambian su nombre ni su teléfono. Por seguridad puede que se le cree una contraseña provisional nueva: si pasa, la verás al terminar y tendrás que dársela tú.
                   </span>
                 </p>
               )}
@@ -471,7 +482,7 @@ export default function FormularioUsuario(props: Props) {
           <fieldset className="flex flex-col gap-2 border-t border-slate-200 pt-4">
             <legend className="mb-2 text-sm font-semibold text-slate-900">Contraseña</legend>
             {correoExistente ? (
-              <p className="text-sm text-slate-600">Ya tiene su propia contraseña: no se le genera otra.</p>
+              <p className="text-sm text-slate-600">Ya tiene usuario. Si al darle este acceso hay que cambiarle la contraseña, la verás al terminar.</p>
             ) : (
               <>
                 <p className="flex items-center gap-2 text-sm font-medium text-slate-900">

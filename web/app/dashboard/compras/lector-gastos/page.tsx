@@ -23,6 +23,7 @@ import {
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import FormFacturaGasto, { type FormInicial } from '@/components/compras/FormFacturaGasto';
 import { fechaCorta, type GastoRegistrado } from '@/lib/compras';
+import { textoBloqueoDuplicada, textoDuplicada, textoPosibleRepetida } from '@/lib/facturaRepetida';
 import {
   centimos,
   corregidosEnFormulario,
@@ -99,6 +100,7 @@ function sinTipoDocumento(info: InfoLectura): InfoLectura {
 
 export default function LectorGastosPage() {
   const puedeEscribir = tieneAlgunPermiso(getUser(), ['compras:write']);
+  const puedeNominas = tieneAlgunPermiso(getUser(), ['nominas:read']);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [archivo, setArchivo] = useState<File | null>(null);
@@ -663,12 +665,26 @@ export default function LectorGastosPage() {
               )}
 
               {leido.duplicada && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                  Ya registraste esta factura ({leido.duplicada.numeroCompleto}).{' '}
+                <p className="break-words rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                  {textoDuplicada(leido.duplicada)}{' '}
                   <Link href={`/dashboard/compras/${leido.duplicada.facturaId}`} className="font-semibold underline">
-                    Ver la factura
+                    Ver la factura grabada
                   </Link>
                   {numeroCambiado ? ' Has cambiado el número: se comprobará otra vez al registrarla.' : ' Si el número se leyó mal, corrígelo abajo y podrás registrarla.'}
+                </p>
+              )}
+
+              {/* Mismo proveedor, importe y fecha con otro número: avisa y deja registrarla. */}
+              {!leido.duplicada && leido.posibleRepetida && (
+                <p role="status" className="break-words rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                  {/* B7-DUP-R1: si el panel de arriba ya lo dice (aviso guardado al leer), aquí solo el enlace. */}
+                  {(infoPanel?.generales ?? []).some((g) => g.mensaje.startsWith('Puede que esta factura ya esté grabada'))
+                    ? `Es la ${leido.posibleRepetida.numeroCompleto}.`
+                    : textoPosibleRepetida(leido.posibleRepetida)}{' '}
+                  <Link href={`/dashboard/compras/${leido.posibleRepetida.facturaId}`} className="font-semibold underline">
+                    Ver la factura grabada
+                  </Link>
+                  {' '}Comprueba el número antes de guardar: si es otra factura, puedes registrarla.
                 </p>
               )}
 
@@ -676,10 +692,16 @@ export default function LectorGastosPage() {
                 <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
                   <p>
                     {tipoDocumento === 'nomina' ? 'Parece una nómina' : 'Parecen unos seguros sociales'}: si la empresa lleva sus nóminas en la app, no se registra como factura de gasto.{' '}
-                    <Link href="/dashboard/nominas" className="font-semibold underline">
-                      Ve a Nóminas
-                    </Link>
-                    , importa el Excel de la gestoría y guarda allí este PDF.
+                    {puedeNominas ? (
+                      <>
+                        <Link href="/dashboard/nominas" className="font-semibold underline">
+                          Ve a Nóminas
+                        </Link>
+                        , importa el Excel de la gestoría y guarda allí este PDF.
+                      </>
+                    ) : (
+                      'Pásaselo a quien lleva las nóminas de la empresa.'
+                    )}
                   </p>
                   <p>
                     Si no lo es (por ejemplo, la cuota de autónomos del administrador, o una empresa sin trabajadores),{' '}
@@ -716,7 +738,7 @@ export default function LectorGastosPage() {
                 onMarcasVigentes={setVigentes}
                 numeroDuplicado={
                   leido.duplicada
-                    ? { numero: inicialForm.numeroFacturaProveedor ?? '', mensaje: `Ya registraste esta factura (${leido.duplicada.numeroCompleto}): no se registra dos veces. Si el número se leyó mal, corrígelo.` }
+                    ? { numero: inicialForm.numeroFacturaProveedor ?? '', mensaje: textoBloqueoDuplicada(leido.duplicada) }
                     : undefined
                 }
                 numeroRectificadaLeida={leidaRect?.numeroRectificada ?? null}

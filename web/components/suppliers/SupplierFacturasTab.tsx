@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from '@phosphor-icons/react';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte } from '@/lib/moneda';
 import { claseEstadoGasto, claseEstadoPago, fechaCorta } from '@/lib/compras';
 import { useAniosEmpresa } from '@/lib/useAniosEmpresa';
@@ -52,6 +53,9 @@ export function SupplierFacturasTab({ supplierId, companyId, anio, onAnio }: Sup
   const [error, setError] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroPago>('');
   const aniosEmpresa = useAniosEmpresa();
+  // Registrar un gasto pide compras:write. Se lee tras montar: en el servidor no hay sesion.
+  const [puedeRegistrar, setPuedeRegistrar] = useState(false);
+  useEffect(() => setPuedeRegistrar(tieneAlgunPermiso(getUser(), ['compras:write'])), []);
 
   useEffect(() => {
     let vivo = true;
@@ -103,9 +107,11 @@ export function SupplierFacturasTab({ supplierId, companyId, anio, onAnio }: Sup
     return (
       <div className="rounded-lg border border-slate-200 bg-slate-50 p-8 text-center">
         <p className="text-slate-600 font-medium">Este proveedor aún no tiene facturas de gasto.</p>
-        <Link href="/dashboard/compras/nueva" className="mt-2 inline-block text-sm font-semibold text-accent-600 hover:text-accent-700">
-          Registrar una factura de gasto
-        </Link>
+        {puedeRegistrar && (
+          <Link href="/dashboard/compras/nueva" className="mt-2 inline-block text-sm font-semibold text-accent-600 hover:text-accent-700">
+            Registrar una factura de gasto
+          </Link>
+        )}
       </div>
     );
   }

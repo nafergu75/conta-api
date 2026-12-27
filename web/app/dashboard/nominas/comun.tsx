@@ -95,6 +95,8 @@ export interface Empleado {
   subcuenta465: string | null;
   activo: boolean;
   observaciones: string | null;
+  /** Solo en el listado: el NAF o la discapacidad están cifrados y no se abren (salen a null). Ver o guardar esa ficha da 409. */
+  datoIlegible?: true;
 }
 
 export interface Totales {
@@ -416,7 +418,8 @@ interface CuentaBancaria {
   id: string;
   iban: string;
   bancoNombre?: string;
-  subcuentaCodigo: string;
+  /** Solo llega a quien tiene Tesoreria o Contabilidad. */
+  subcuentaCodigo?: string;
   activa: boolean;
 }
 
@@ -503,7 +506,9 @@ export function CamposMedioPago({ valor, onCambiar, importe }: { valor: MedioPag
             {(cuentas ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.bancoNombre ? `${c.bancoNombre} · ` : ''}
-                {c.iban.replace(/\s/g, '').slice(-8)} ({c.subcuentaCodigo})
+                {/* El IBAN llega tapado: solo las cuatro ultimas cifras, y la subcuenta si viene. */}
+                ••••{c.iban.replace(/\s/g, '').slice(-4)}
+                {c.subcuentaCodigo ? ` (${c.subcuentaCodigo})` : ''}
               </option>
             ))}
             {!!importe && !sinCuentas && <option value="cargo">Un cargo del extracto importado</option>}

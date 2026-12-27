@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { X } from '@phosphor-icons/react';
 import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
+import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { decimalesDe, leerCantidad, paraEditar, problemaTextoAdicional, TEXTO_ADICIONAL_LINEAS_MAX, TEXTO_ADICIONAL_MAX } from '@/lib/plantillasFactura';
 import { FORMATO_MAX, NOMBRE_UNIDAD_PRECIO, UNIDADES_PRECIO, type UnidadPrecio } from '@/lib/ceramica';
 
@@ -102,6 +103,8 @@ export function ProductoModal({
   const lineasTexto = f.textoFactura ? f.textoFactura.split(/\r\n|\r|\n/).length : 0;
   const invalido = (c: string) => (campoError === c ? { 'aria-invalid': true as const, 'aria-describedby': 'prod-error' } : {});
   const [guardando, setGuardando] = useState(false);
+  // El precio de compra y el margen son de Compras o Contabilidad: el servidor no se lo da al resto.
+  const [veCoste] = useState(() => tieneAlgunPermiso(getUser(), ['compras:read', 'contabilidad:read']));
   const planas = familiasPlanas(familias).filter((x) => x.activa || x.id === producto?.familiaId);
 
   // Producto nuevo: codigo sugerido segun la familia (mientras no lo escriba el usuario).
@@ -175,7 +178,8 @@ export function ProductoModal({
         unidad: f.unidad,
         precio: num(f.precio || '0'),
         ivaPorcentaje: num(f.ivaPorcentaje || '0'),
-        precioCompra: f.precioCompra === '' ? null : num(f.precioCompra),
+        // Sin ver el coste no se manda la clave: un null borraria el que ya tiene el producto.
+        ...(veCoste ? { precioCompra: f.precioCompra === '' ? null : num(f.precioCompra) } : {}),
         cuentaVentas: f.cuentaVentas.trim() || null,
         notas: f.notas.trim() || null,
         // Plantilla A (envases). Vacío: sin dato.
@@ -271,11 +275,13 @@ export function ProductoModal({
             <input id="p-precio" inputMode="decimal" value={f.precio} onChange={(e) => setF({ ...f, precio: e.target.value })} className={`${campo} text-right tabular-nums`} placeholder="0,00" />
             <p className="mt-1 text-xs text-slate-500 tabular-nums">Con IVA: {precioConIva.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true })}</p>
           </div>
-          <div className="md:col-span-2">
-            <label htmlFor="p-compra" className="block text-sm font-medium text-slate-700">Precio de compra <span className="font-normal text-slate-500">(opcional)</span></label>
-            <input id="p-compra" inputMode="decimal" value={f.precioCompra} onChange={(e) => setF({ ...f, precioCompra: e.target.value })} className={`${campo} text-right tabular-nums`} />
-            {margen !== null && <p className="mt-1 text-xs text-slate-500 tabular-nums">Margen: {margen.toLocaleString('es-ES')} %</p>}
-          </div>
+          {veCoste && (
+            <div className="md:col-span-2">
+              <label htmlFor="p-compra" className="block text-sm font-medium text-slate-700">Precio de compra <span className="font-normal text-slate-500">(opcional)</span></label>
+              <input id="p-compra" inputMode="decimal" value={f.precioCompra} onChange={(e) => setF({ ...f, precioCompra: e.target.value })} className={`${campo} text-right tabular-nums`} />
+              {margen !== null && <p className="mt-1 text-xs text-slate-500 tabular-nums">Margen: {margen.toLocaleString('es-ES')} %</p>}
+            </div>
+          )}
           <div className="md:col-span-2">
             <label htmlFor="p-cuenta" className="block text-sm font-medium text-slate-700">Cuenta de ventas <span className="font-normal text-slate-500">(opcional)</span></label>
             <input id="p-cuenta" inputMode="numeric" value={f.cuentaVentas} onChange={(e) => setF({ ...f, cuentaVentas: e.target.value })} className={`${campo} font-mono`} placeholder={fam?.cuentaVentas ?? (f.tipo === 'SERVICIO' ? '705' : '700')} />

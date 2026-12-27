@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, MagnifyingGlass, X, Trash } from '@phosphor-icons/react';
-import { getToken } from '@/lib/auth';
+import { getToken, getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { apiFetch, campoDelError, companyPath } from '@/lib/api';
 import { mensajeSinAcceso, PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
 import { nombreNumeroFiscal, nombrePais, PAISES, PAISES_UE, pareceNifIvaUe } from '@/lib/fiscal';
@@ -34,6 +34,11 @@ export default function ClientesPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
+  // Dar de alta pide ventas:write en el servidor: a quien solo consulta no se le ofrece el botón.
+  const [puedeCrear, setPuedeCrear] = useState(false);
+  useEffect(() => {
+    setPuedeCrear(tieneAlgunPermiso(getUser(), ['ventas:write']));
+  }, []);
   // Texto del 403 si su acceso no incluye clientes (null = si lo incluye).
   const [sinAcceso, setSinAcceso] = useState<string | null>(null);
   // Desde el plan contable (+ bajo la 430, 400 o 410): ?nuevo=1 abre el alta.
@@ -87,12 +92,14 @@ export default function ClientesPage() {
       <header className="sticky top-0 z-40 h-16 bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 md:px-8 h-full flex items-center justify-between">
           <h1 className="font-semibold text-slate-900">Clientes</h1>
-          <button
-            onClick={() => setShowForm(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent-600 text-white text-sm font-semibold rounded-lg hover:bg-accent-700 active:scale-[0.98] transition-all"
-          >
-            <Plus size={16} weight="bold" /> Nuevo cliente
-          </button>
+          {puedeCrear && (
+            <button
+              onClick={() => setShowForm(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent-600 text-white text-sm font-semibold rounded-lg hover:bg-accent-700 active:scale-[0.98] transition-all"
+            >
+              <Plus size={16} weight="bold" /> Nuevo cliente
+            </button>
+          )}
         </div>
       </header>
 
@@ -152,12 +159,14 @@ export default function ClientesPage() {
                   ? 'Prueba con otro término de búsqueda'
                   : 'Crea el primer cliente para comenzar'}
               </p>
-              <button
-                onClick={() => setShowForm(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-accent-600 hover:text-accent-700"
-              >
-                <Plus size={16} /> Nuevo cliente
-              </button>
+              {puedeCrear && (
+                <button
+                  onClick={() => setShowForm(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-accent-600 hover:text-accent-700"
+                >
+                  <Plus size={16} /> Nuevo cliente
+                </button>
+              )}
             </div>
           ) : (
             filtered.map((cliente) => (

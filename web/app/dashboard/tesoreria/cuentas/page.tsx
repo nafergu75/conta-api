@@ -86,6 +86,8 @@ export default function CuentasPage() {
 
   // Dar de alta una cuenta o cambiar su subcuenta: solo el administrador (global o de la empresa).
   const puedeCrear = tieneAlgunPermiso(user, ['admin:empresa']);
+  // Conciliar pide tesoreria:write; con solo lectura la tarjeta ofrece «Ver movimientos».
+  const puedeConciliar = tieneAlgunPermiso(user, ['tesoreria:write']);
 
   // Al abrir el formulario se propone la subcuenta: la siguiente 572 libre (se puede cambiar).
   useEffect(() => {
@@ -463,6 +465,7 @@ export default function CuentasPage() {
               subcuentaCodigo={cuenta.subcuentaCodigo}
               avisoSubcuenta={cuenta.avisoSubcuenta}
               puedeCambiar={puedeCrear}
+              puedeConciliar={puedeConciliar}
               onSubcuentaCambiada={(codigo) => {
                 setError('');
                 setSuccess(`Subcuenta cambiada: los próximos cobros y pagos de esta cuenta van a la ${codigo}.`);

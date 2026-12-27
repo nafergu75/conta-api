@@ -14,6 +14,7 @@ export interface DatosCuentasForzar {
 export const TEXTO_CONFIRMAR_FORZAR =
   'La aplicación no comprueba que la memoria esté completa. Si la marcas como lista, ' +
   'confirmas que has revisado tú la memoria y que asumes que es correcta. ' +
+  'El PDF seguirá mostrando como pendientes los datos que falten. ' +
   'Quedará anotado quién lo ha hecho y cuándo.';
 
 /** Bloqueos que impiden marcarla como lista (versiones antiguas: todo lo que no sea la memoria). */

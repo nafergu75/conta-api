@@ -456,6 +456,39 @@ export interface ListadoGastos {
   monedaCuenta: string;
 }
 
+/**
+ * La factura ya grabada de ese proveedor con ese número (bloquea). El lector
+ * (GET /gastos-extractor/lecturas/:id) dice además qué coincide y trae el aviso
+ * ya escrito; /extraer-ia y un servidor anterior, solo el id y el registro.
+ */
+export interface DuplicadaGasto {
+  facturaId: string;
+  numeroCompleto: string;
+  numeroFacturaProveedor?: string | null;
+  proveedor?: string;
+  total?: number;
+  /** importe: null si no se leyó el total (no se pudo comparar). */
+  coincide?: { numero: boolean; proveedor: boolean; importe: boolean | null };
+  mensaje?: string;
+}
+
+/**
+ * Factura ya grabada del mismo proveedor, con el mismo importe y la misma
+ * fecha, y otro número: puede ser la misma (el número se leyó distinto). Solo
+ * avisa, no bloquea. otras: cuántas más hay además de esta (la más reciente).
+ */
+export interface PosibleRepetidaGasto {
+  facturaId: string;
+  numeroCompleto: string;
+  numeroFacturaProveedor: string | null;
+  /** AAAA-MM-DD. */
+  fecha: string;
+  total: number;
+  otras: number;
+  proveedor?: string;
+  mensaje?: string;
+}
+
 /** POST /gastos-extractor/extraer-ia */
 export interface GastoExtraido {
   numeroFactura: string | null;
@@ -480,7 +513,9 @@ export interface GastoExtraido {
   direccionProveedor?: { calle: string | null; cp: string | null; municipio: string | null; provincia: string | null; pais?: string | null; revisar: boolean } | null;
   /** pais: el de su ficha (ISO-2); un servidor anterior no lo manda. */
   proveedorExistente: { id: string; nombreFiscal: string; nifCif: string; pais?: string | null } | null;
-  duplicada: { facturaId: string; numeroCompleto: string } | null;
+  duplicada: DuplicadaGasto | null;
+  /** Solo la manda el lector, y solo si no hay duplicada. */
+  posibleRepetida?: PosibleRepetidaGasto | null;
   /** Cuenta que mas usa el proveedor en sus ultimas facturas (si sigue activa). */
   cuentaHabitual?: { codigo: string; nombre: string } | null;
 }

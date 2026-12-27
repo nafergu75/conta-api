@@ -22,6 +22,7 @@ import {
   type GastoDetalle,
   type GastoRegistrado,
   paisDelPrefijo,
+  type PosibleRepetidaGasto,
   sumarDias,
   textoPeriodoModelo,
   TIPO_GASTO_INFO,
@@ -35,6 +36,7 @@ import { AYUDA_IVA_DEDUCIBLE, enviaPorcentajeDeducible } from '@/lib/ivaDeducibl
 import { monedaParaEnviar, monedasDelFormulario } from '@/lib/monedaAviso';
 import BloqueRectificacion, { LineasOriginal } from './BloqueRectificacion';
 import { CONCEPTOS } from './disenoConceptos';
+import { rutaPosibleRepetida, textoPosibleRepetida } from '@/lib/facturaRepetida';
 
 /**
  * Formulario de una factura de gasto: alta (Compras > Nueva factura de gasto),
@@ -385,6 +387,8 @@ export default function FormFacturaGasto({
   // Cuentas de gasto del plan para el «Cambiar cuenta» de cada linea (una sola peticion).
   const catalogo = useCuentasLinea('gasto');
   const puedeCrearCuenta = tieneAlgunPermiso(getUser(), ['compras:write', 'contabilidad:write']);
+  // El enlace al 303 solo para quien puede abrir Modelos fiscales (bloque 7, A1).
+  const veImpuestos = tieneAlgunPermiso(getUser(), ['impuestos:read', 'impuestos:write']);
   const [totalDocumento, setTotalDocumento] = useState(numeroATexto(inicial?.totalDocumento));
   // MC-11: moneda en la que viene la factura. No se guarda: solo hace que el servidor avise si no es la de la contabilidad.
   const [moneda, setMoneda] = useState(monedaCuenta);
@@ -709,6 +713,29 @@ export default function FormFacturaGasto({
     proveedorPrevio.current = proveedorIdActual;
     setRect((r) => (r && r.originales.some((o) => o.origen === 'app') ? { ...r, originales: r.originales.filter((o) => o.origen !== 'app'), lineasOriginal: r.lineasOriginalDeApp ? [] : r.lineasOriginal, lineasOriginalDeApp: false } : r));
   }, [proveedorIdActual]);
+
+  // B8-DUP-01. Alta y corrección a mano: si ya hay grabada una factura de ese proveedor con el mismo
+  // total a pagar y la misma fecha (y otro número), se avisa. Solo avisa: no bloquea ni cambia lo que
+  // se guarda. Con retardo, para no preguntar en cada tecla. En un DUA y en una rectificativa por
+  // sustitución el total que se guarda no es el de las líneas: ahí no se pregunta.
+  const [posibleRepetida, setPosibleRepetida] = useState<PosibleRepetidaGasto | null>(null);
+  const rutaRepetida = esDua || sustitucion ? null : rutaPosibleRepetida({ modo, proveedorId: proveedorIdActual, fecha: fechaEmision, total: totales.total, numero, facturaId });
+  useEffect(() => {
+    setPosibleRepetida(null);
+    if (!rutaRepetida) return;
+    let vigente = true;
+    const espera = setTimeout(() => {
+      apiFetch<{ posibleRepetida: PosibleRepetidaGasto | null }>(companyPath(rutaRepetida))
+        .then((r) => {
+          if (vigente) setPosibleRepetida(r?.posibleRepetida ?? null);
+        })
+        .catch(() => undefined);
+    }, 600);
+    return () => {
+      vigente = false;
+      clearTimeout(espera);
+    };
+  }, [rutaRepetida]);
 
   /** Envia el cuerpo (alta, corrección o lector) y trata los errores del servidor. */
   const enviarCuerpo = async (cuerpo: Record<string, unknown>) => {
@@ -1663,7 +1690,7 @@ export default function FormFacturaGasto({
                   Me llegó más tarde: poner la fecha de recepción
                 </button>
               )}
-              {conflicto.rectificar303.enlace && (
+              {conflicto.rectificar303.enlace && veImpuestos && (
                 <Link href={conflicto.rectificar303.enlace} className="self-start font-semibold underline">
                   Ver el 303{conflicto.rectificar303.periodo ? ` del ${textoPeriodoModelo(conflicto.rectificar303.ejercicio, conflicto.rectificar303.periodo)}` : ''}
                 </Link>
@@ -1690,6 +1717,15 @@ export default function FormFacturaGasto({
         </div>
       )}
 
+      {posibleRepetida && (
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          {textoPosibleRepetida(posibleRepetida)}{' '}
+          <Link href={`/dashboard/compras/${encodeURIComponent(posibleRepetida.facturaId)}`} className="font-semibold underline">
+            Ver la factura
+          </Link>
+          . Si es otra factura, puedes guardarla.
+        </p>
+      )}
       {modo === 'editar' && asientoEnFirme && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Al guardar se rehace su asiento y su anotación en el libro de IVA.</p>
       )}

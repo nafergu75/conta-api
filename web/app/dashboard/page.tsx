@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Info, Plus, Receipt, Sparkle } from '@phosphor-icons/react';
-import { getUser, tieneAlgunPermiso } from '@/lib/auth';
+import { EVENTO_SESION, getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { anioEspana, mesEspana, nombreTrimestre } from '@/lib/anios';
 import { formatoImporte } from '@/lib/moneda';
@@ -16,7 +16,6 @@ import { AlertCard } from '@/components/dashboard/AlertCard';
 import { AvisoArranque } from '@/components/contabilidad/AvisoArranque';
 import AvisoCertificadoPanel from '@/components/verifactu/AvisoCertificadoPanel';
 import { AvisoVentasSinAsiento } from '@/components/dashboard/AvisoVentasSinAsiento';
-import { arranqueApi } from '@/lib/arranque';
 import { CobrosClientes } from '@/components/dashboard/CobrosClientes';
 import { UltimasFacturas } from '@/components/dashboard/UltimasFacturas';
 import { getCurrentQuarter, PATRON_TRIMESTRE } from '@/lib/quarters';
@@ -58,11 +57,18 @@ interface Lectura<T> {
  * anteriores (atenuados en pantalla) y descarta la respuesta de una ruta
  * anterior que llegue tarde. Un 403 no es un error: su acceso no incluye ese
  * dato (lo pide Contabilidad o Tesorería).
+ * `activa` dice si su acceso incluye la ruta: con false no se pide (daría 403) y
+ * queda en 'sinAcceso'; con null aún no se sabe (primer render) y sigue en 'cargando'.
  */
-function useLectura<T>(ruta: string): Lectura<T> {
+function useLectura<T>(ruta: string, activa: boolean | null = true): Lectura<T> {
   const [s, setS] = useState<{ estado: EstadoLectura; datos: T | null; error: string | null }>({ estado: 'cargando', datos: null, error: null });
   const [intento, setIntento] = useState(0);
   useEffect(() => {
+    if (activa === null) return;
+    if (activa === false) {
+      setS({ estado: 'sinAcceso', datos: null, error: null });
+      return;
+    }
     let vigente = true;
     setS((p) => ({ ...p, estado: 'cargando', error: null }));
     apiFetch<T>(companyPath(ruta)).then(
@@ -78,7 +84,7 @@ function useLectura<T>(ruta: string): Lectura<T> {
     return () => {
       vigente = false;
     };
-  }, [ruta, intento]);
+  }, [ruta, intento, activa]);
   const reintentar = useCallback(() => setIntento((i) => i + 1), []);
   return { ...s, reintentar };
 }
@@ -180,6 +186,9 @@ export default function DashboardPage() {
     abrirVentas: boolean;
     abrirGastos: boolean;
     verifactu: boolean;
+    impuestosEscribir: boolean;
+    leerResumen: boolean;
+    leerVentasCliente: boolean;
   } | null>(null);
   // Plazos de la AEAT del servidor (día hábil, ajustes fiscales); si no se pueden leer, el calendario general.
   const { vencimientos: vencimientosAeat, mas: masVencimientos, vencidos: vencidosAeat, vencidosPorAnio } = useVencimientosAeat(4, !!acceso?.aeat);
@@ -187,51 +196,55 @@ export default function DashboardPage() {
   const aniosVencidos = Object.keys(vencidosPorAnio)
     .map(Number)
     .sort((a, b) => a - b);
-  // Año que llevó la gestoría (traído con «Traer la contabilidad»): sus modelos los presenta ella.
-  const [anioGestoria, setAnioGestoria] = useState<number | null>(null);
 
   // Todo sale de las facturas y las nóminas (GET /movements/stats/*): las ventas por su devengo (la fecha de
   // la operación si la tienen; si no, la de la factura) y la sustitución por su diferencia; los gastos, por la
   // fecha de la factura.
   const qPeriodo = consultaPeriodo(selectedYear, selectedPeriod);
   const qAnalisis = consultaPeriodo(selectedYear, selectedAnalysisPeriod);
-  const resumen = useLectura<ResumenPanel>(`/movements/stats/summary?${qPeriodo}`);
-  const fiscal = useLectura<ResumenFiscalPanel>(`/movements/stats/fiscal?${qPeriodo}`);
-  const categorias = useLectura<FilaCategoriaPanel[]>(`/movements/stats/by-category?${qPeriodo}`);
+  // Solo se pide lo que su acceso puede leer (null mientras no se sabe: la sesión se lee al montar).
+  const leerResumen = acceso ? acceso.leerResumen : null;
+  const leerVentasCliente = acceso ? acceso.leerVentasCliente : null;
+  const resumen = useLectura<ResumenPanel>(`/movements/stats/summary?${qPeriodo}`, leerResumen);
+  const fiscal = useLectura<ResumenFiscalPanel>(`/movements/stats/fiscal?${qPeriodo}`, leerResumen);
+  const categorias = useLectura<FilaCategoriaPanel[]>(`/movements/stats/by-category?${qPeriodo}`, leerResumen);
   // Los doce meses del año: el gráfico y la evolución mensual se quedan con los del periodo.
-  const meses = useLectura<FilaMesPanel[]>(`/movements/stats/by-month?anio=${selectedYear}`);
-  const ultimas = useLectura<UltimaFacturaPanel[]>(`/movements/stats/ultimas-facturas?limit=15&anio=${selectedYear}`);
-  const clientes = useLectura<FilaTerceroPanel[]>(`/movements/stats/ingresos-por-cliente?${qAnalisis}`);
-  const proveedores = useLectura<FilaTerceroPanel[]>(`/movements/stats/gastos-por-proveedor?${qAnalisis}`);
+  const meses = useLectura<FilaMesPanel[]>(`/movements/stats/by-month?anio=${selectedYear}`, leerResumen);
+  const ultimas = useLectura<UltimaFacturaPanel[]>(`/movements/stats/ultimas-facturas?limit=15&anio=${selectedYear}`, leerResumen);
+  const clientes = useLectura<FilaTerceroPanel[]>(`/movements/stats/ingresos-por-cliente?${qAnalisis}`, leerVentasCliente);
+  const proveedores = useLectura<FilaTerceroPanel[]>(`/movements/stats/gastos-por-proveedor?${qAnalisis}`, leerResumen);
 
   useEffect(() => {
-    const user = getUser();
-    setUserEmail(user?.email ?? '');
-    setAcceso({
-      // Mismos permisos que piden las rutas del servidor.
-      cobros: tieneAlgunPermiso(user, ['ventas:read', 'contabilidad:read']),
-      // Plazos de la AEAT: cada uno abre su modelo, y esas pantallas piden impuestos:read.
-      aeat: tieneAlgunPermiso(user, ['impuestos:read']),
-      // Aviso de la contabilidad del año anterior (GET /arranque/aviso pide contabilidad:read).
-      arranque: tieneAlgunPermiso(user, ['contabilidad:read']),
-      // Emitir una venta (POST /income-invoices) o registrar un gasto (POST /expense-invoices).
-      nuevaVenta: tieneAlgunPermiso(user, ['ventas:write']),
-      nuevoGasto: tieneAlgunPermiso(user, ['compras:write']),
-      // Abrir la ficha de una venta o de un cliente, y la de un gasto o de un proveedor.
-      abrirVentas: tieneAlgunPermiso(user, ['ventas:read', 'contabilidad:read']),
-      abrirGastos: tieneAlgunPermiso(user, ['compras:read', 'contabilidad:read']),
-      // Aviso de caducidad del certificado de VERI*FACTU (GET /verifactu/red-seguridad pide ventas:read).
-      verifactu: tieneAlgunPermiso(user, ['ventas:read']),
-    });
+    // Se vuelve a calcular cuando /auth/me actualiza la sesión (permisos cambiados desde la última visita).
+    const leer = () => {
+      const user = getUser();
+      setUserEmail(user?.email ?? '');
+      setAcceso({
+        // Mismos permisos que piden las rutas del servidor.
+        cobros: tieneAlgunPermiso(user, ['ventas:read', 'contabilidad:read']),
+        // Plazos de la AEAT: cada uno abre su modelo, y esas pantallas piden impuestos:read.
+        aeat: tieneAlgunPermiso(user, ['impuestos:read']),
+        // Aviso de la contabilidad del año anterior (GET /arranque/aviso pide contabilidad:read).
+        arranque: tieneAlgunPermiso(user, ['contabilidad:read']),
+        // Emitir una venta (POST /income-invoices) o registrar un gasto (POST /expense-invoices).
+        nuevaVenta: tieneAlgunPermiso(user, ['ventas:write']),
+        nuevoGasto: tieneAlgunPermiso(user, ['compras:write']),
+        // Abrir la ficha de una venta o de un cliente, y la de un gasto o de un proveedor.
+        abrirVentas: tieneAlgunPermiso(user, ['ventas:read', 'contabilidad:read']),
+        abrirGastos: tieneAlgunPermiso(user, ['compras:read', 'contabilidad:read']),
+        // Aviso de caducidad del certificado de VERI*FACTU (GET /verifactu/red-seguridad pide ventas:read).
+        verifactu: tieneAlgunPermiso(user, ['ventas:read']),
+        // Marcar un modelo como presentado fuera o guardar desde cuándo se llevan los impuestos.
+        impuestosEscribir: tieneAlgunPermiso(user, ['impuestos:write']),
+        // Lecturas del panel (GET /movements/stats/*): todas con Contabilidad o Tesorería; las ventas por cliente, también con Ventas.
+        leerResumen: tieneAlgunPermiso(user, ['contabilidad:read', 'tesoreria:read']),
+        leerVentasCliente: tieneAlgunPermiso(user, ['contabilidad:read', 'tesoreria:read', 'ventas:read']),
+      });
+    };
+    leer();
+    window.addEventListener(EVENTO_SESION, leer);
+    return () => window.removeEventListener(EVENTO_SESION, leer);
   }, []);
-
-  useEffect(() => {
-    if (!acceso?.aeat || !acceso.arranque) return;
-    arranqueApi
-      .estado()
-      .then((e) => setAnioGestoria(e.llevanzaAnterior === 'EXTERNA' ? e.ejercicio - 1 : null))
-      .catch(() => setAnioGestoria(null));
-  }, [acceso]);
 
   /** Al cambiar de año se mantiene el mismo trimestre o mes del año nuevo (o «Todo el año»). */
   const cambiarAnio = (y: number) => {
@@ -267,6 +280,11 @@ export default function DashboardPage() {
     };
   }, [soloVentasPorCliente, monedaEmpresa]);
   const r = resumen.datos;
+  // El servidor dice si los gastos llevan las nóminas (sin Nóminas «Ver», no). Mientras carga, el texto normal.
+  const conNominas = r?.nominasIncluidas !== false;
+  // Con solo Tesorería el servidor no da el detalle por cliente, por proveedor ni las facturas: esos bloques no se pintan.
+  const sinDetalleVentas = acceso !== null && !acceso.abrirVentas;
+  const sinDetalleGastos = acceso !== null && !acceso.abrirGastos;
   const f = fiscal.datos;
   const moneda = r?.monedaCuenta ?? f?.monedaCuenta ?? monedaEmpresa ?? 'EUR';
   const importe = (n: number) => formatoImporte(n, moneda);
@@ -348,8 +366,10 @@ export default function DashboardPage() {
             {vencidosAeat > 0 && (
               <div role="status" className="mb-3 space-y-1 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
                 <p>
-                  {vencidosAeat === 1 ? 'Hay 1 modelo' : `Hay ${vencidosAeat} modelos`} con el plazo vencido y sin presentar. Si los presentó tu
-                  gestoría, márcalos como presentados fuera de la app.
+                  {vencidosAeat === 1 ? 'Hay 1 modelo' : `Hay ${vencidosAeat} modelos`} con el plazo vencido y sin presentar.{' '}
+                  {acceso?.impuestosEscribir
+                    ? 'Si los presentó tu gestoría, márcalos como presentados fuera de la app.'
+                    : 'Si ya están presentados, avisa a quien lleva los impuestos para que los marque.'}
                 </p>
                 <p>
                   Revísalos en Estado fiscal:{' '}
@@ -363,13 +383,15 @@ export default function DashboardPage() {
                   ))}
                   .
                 </p>
-                <p>
-                  ¿Empezaste a llevar los impuestos con la app hace poco?{' '}
-                  <Link href="/dashboard/configuracion/impuestos" className="font-medium underline">
-                    Indica desde cuándo
-                  </Link>{' '}
-                  y no te pediremos los de antes.
-                </p>
+                {acceso?.impuestosEscribir && (
+                  <p>
+                    ¿Empezaste a llevar los impuestos con la app hace poco?{' '}
+                    <Link href="/dashboard/configuracion/impuestos" className="font-medium underline">
+                      Indica desde cuándo
+                    </Link>{' '}
+                    y no te pediremos los de antes.
+                  </p>
+                )}
               </div>
             )}
             {vencimientosAeat === null ? (
@@ -379,7 +401,7 @@ export default function DashboardPage() {
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
                 {vencimientosAeat.map((alerta) => (
-                  <AlertCard key={alerta.id} alert={alerta} gestoria={anioGestoria !== null && alerta.periodo.endsWith(` ${anioGestoria}`)} />
+                  <AlertCard key={alerta.id} alert={alerta} gestoria={aniosEmpresa.aniosGestoria.some((a) => alerta.periodo.endsWith(` ${a}`))} />
                 ))}
               </div>
             )}
@@ -454,7 +476,7 @@ export default function DashboardPage() {
                 )}
               </div>
               <p className="mt-3 text-xs text-slate-500">
-                Las cifras salen de tus facturas de venta y de gasto y de las nóminas, cobradas o no. Las ventas cuentan en la fecha de la
+                Las cifras salen de tus facturas de venta y de gasto{conNominas ? ' y de las nóminas' : ''}, cobradas o no. Las ventas cuentan en la fecha de la
                 operación si la factura la indica y, si no, en la de la factura; los gastos, en la fecha de la factura. Las compras de inmovilizado
                 no cuentan como gasto. Importes sin IVA, en {nombreMonedaPlural(moneda)}.
               </p>
@@ -600,7 +622,7 @@ export default function DashboardPage() {
 
         {/* Cobros de clientes: pendiente (de cualquier año) y cobrado del año elegido.
             Solo con Ventas o Contabilidad, que es lo que pide su ruta. */}
-        {acceso?.cobros && <CobrosClientes anio={selectedYear} />}
+        {acceso?.cobros && <CobrosClientes anio={selectedYear} puedeCrear={!!acceso?.nuevaVenta} />}
 
         {!sinAccesoResumen && anioVacio && (
           <section aria-labelledby="sin-facturas" className="rounded-xl bg-white border border-slate-200 p-6 md:p-8 text-center">
@@ -609,8 +631,9 @@ export default function DashboardPage() {
               Aún no hay facturas en {selectedYear}
             </h2>
             <p className="mt-2 text-sm text-slate-600 max-w-xl mx-auto">
-              Las gráficas se llenan solas con las facturas de venta que emitas o registres con el lector, las facturas de gasto y las nóminas
-              contabilizadas, cada una en su mes.
+              {conNominas
+                ? 'Las gráficas se llenan solas con las facturas de venta que emitas o registres con el lector, las facturas de gasto y las nóminas contabilizadas, cada una en su mes.'
+                : 'Las gráficas se llenan solas con las facturas de venta que emitas o registres con el lector y las facturas de gasto, cada una en su mes.'}
             </p>
             {(acceso?.nuevaVenta || acceso?.nuevoGasto) && (
               <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -649,7 +672,7 @@ export default function DashboardPage() {
                     Ingresos y gastos · {periodoTexto}
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    Por mes, cobradas o no (las ventas, en el mes de la operación). Los gastos incluyen las nóminas. El periodo se cambia arriba.
+                    Por mes, cobradas o no (las ventas, en el mes de la operación).{conNominas ? ' Los gastos incluyen las nóminas.' : ''} El periodo se cambia arriba.
                   </p>
                 </div>
                 <div className="flex gap-2" role="group" aria-label="Qué enseña el gráfico">
@@ -701,7 +724,7 @@ export default function DashboardPage() {
 
         {/* Clientes y proveedores: un solo periodo para los dos análisis (por defecto, todo el año).
             Con solo Ventas, solo sus ventas por cliente, con su propio año (no tiene el filtro de arriba). */}
-        {((!sinAccesoResumen && !anioVacio) || soloVentasPorCliente) && (
+        {((!sinAccesoResumen && !anioVacio) || soloVentasPorCliente) && !(sinDetalleVentas && sinDetalleGastos) && (
           <section aria-labelledby="clientes-proveedores" className="flex flex-col gap-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -738,7 +761,8 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Análisis de ingresos: ventas por cliente */}
+            {/* Análisis de ingresos: ventas por cliente (sin Ventas ni Contabilidad el servidor no las da: no se pinta) */}
+            {!sinDetalleVentas && (
             <section aria-labelledby="analisis-ingresos" aria-busy={clientes.estado === 'cargando'} className="rounded-xl bg-white border border-slate-200 p-4 sm:p-6 md:p-8">
               <h3 id="analisis-ingresos" className="text-base font-semibold text-slate-900">
                 Análisis de ingresos
@@ -758,15 +782,17 @@ export default function DashboardPage() {
                 </div>
               )}
             </section>
+            )}
 
-            {/* Detalle de gastos: por proveedor y nóminas (pide Contabilidad o Tesorería, como el resumen) */}
-            {!sinAccesoResumen && (
+            {/* Detalle de gastos: por proveedor y nóminas (pide Contabilidad o Tesorería, como el resumen;
+                sin Compras ni Contabilidad el servidor no da los proveedores: no se pinta) */}
+            {!sinAccesoResumen && !sinDetalleGastos && (
               <section aria-labelledby="detalle-gastos" aria-busy={proveedores.estado === 'cargando'} className="rounded-xl bg-white border border-slate-200 p-4 sm:p-6 md:p-8">
                 <h3 id="detalle-gastos" className="text-base font-semibold text-slate-900">
                   Detalle de gastos
                 </h3>
                 <p className="mt-1 mb-6 text-xs text-slate-500">
-                  Gastos por proveedor, sin IVA, según la fecha de las facturas, pagadas o no, y las nóminas aparte. Los abonos ya están restados y
+                  Gastos por proveedor, sin IVA, según la fecha de las facturas, pagadas o no{conNominas ? ', y las nóminas aparte' : ''}. Los abonos ya están restados y
                   las compras de inmovilizado no cuentan.
                 </p>
                 {proveedores.estado === 'error' ? (
@@ -829,8 +855,8 @@ export default function DashboardPage() {
               <div className="rounded-xl bg-white border border-slate-200 p-4 sm:p-6" aria-busy={categorias.estado === 'cargando'}>
                 <h2 className="text-base font-semibold text-slate-900">Gastos por categoría</h2>
                 <p className="mt-1 mb-5 text-xs text-slate-500">
-                  Por la cuenta de gasto de cada factura, {enPeriodo(selectedYear, selectedPeriod)}. Las nóminas van en «Personal» y las compras de inmovilizado
-                  no cuentan.
+                  Por la cuenta de gasto de cada factura, {enPeriodo(selectedYear, selectedPeriod)}.{' '}
+                  {conNominas ? 'Las nóminas van en «Personal» y las compras de inmovilizado no cuentan.' : 'Las compras de inmovilizado no cuentan.'}
                 </p>
                 {categorias.estado === 'error' ? (
                   <ErrorBloque texto="No se han podido cargar las categorías." error={categorias.error} onReintentar={categorias.reintentar} />
@@ -861,7 +887,8 @@ export default function DashboardPage() {
               </div>
             </section>
 
-            {/* Últimas facturas del año, con enlace a cada una */}
+            {/* Últimas facturas del año, con enlace a cada una (con solo Tesorería el servidor no da ninguna: no se pinta) */}
+            {!(sinDetalleVentas && sinDetalleGastos) && (
             <section aria-labelledby="ultimas-facturas" aria-busy={ultimas.estado === 'cargando'} className="rounded-xl bg-white border border-slate-200 overflow-hidden">
               <div className="px-4 sm:px-6 pt-6 pb-4">
                 <h2 id="ultimas-facturas" className="text-base font-semibold text-slate-900">
@@ -889,6 +916,7 @@ export default function DashboardPage() {
                 </div>
               )}
             </section>
+            )}
           </>
         )}
       </main>

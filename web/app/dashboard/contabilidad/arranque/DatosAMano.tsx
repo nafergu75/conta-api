@@ -135,7 +135,8 @@ export function DatosBancos({
                 </label>
                 {b.cuenta ? (
                   <p className="self-end text-sm text-slate-700">
-                    Cuenta de Tesorería: <span className="break-all font-mono">{b.cuenta}</span>
+                    {/* Llega tapada del servidor («ES** **** **** 1332»): tal cual y sin partirla. */}
+                    Cuenta de Tesorería: <span className="whitespace-nowrap font-mono">{b.cuenta}</span>
                   </p>
                 ) : suyas.length > 0 ? (
                   <label className="block text-xs font-medium text-slate-600">
