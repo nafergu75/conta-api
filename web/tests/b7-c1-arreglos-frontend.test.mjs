@@ -348,6 +348,8 @@ async function montarPanel(plazos, { conImpuestos = true } = {}) {
     '@/lib/panel': 'real',
     '@/lib/api': { ApiError: class ApiError extends Error {}, apiFetch: pendiente, companyPath: (p) => p, errorMessage: (e) => String(e) },
     '@/lib/auth': {
+      // B8-ABD-10: el panel escucha la sesión para volver a calcular el acceso.
+      EVENTO_SESION: 'sesion',
       getUser: () => ({ id: 'u1', email: 'persona@example.test' }),
       // Como el servidor: solo el permiso de impuestos abre los plazos.
       tieneAlgunPermiso: (_u, permisos) => conImpuestos || !permisos.includes('impuestos:read'),
@@ -364,7 +366,13 @@ async function montarPanel(plazos, { conImpuestos = true } = {}) {
     },
   });
   const Panel = (await mundo.importar('@/app/dashboard/page')).default;
-  return { arbol: await asentar(montar(Panel)), pedidos };
+  const antes = globalThis.window;
+  globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+  try {
+    return { arbol: await asentar(montar(Panel)), pedidos };
+  } finally {
+    globalThis.window = antes;
+  }
 }
 
 test('plazos · el panel pinta «Hay N plazos más» con el enlace a Estado fiscal, y nada si no queda ninguno', async () => {
