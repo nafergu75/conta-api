@@ -133,8 +133,14 @@ export default function CierreEjercicioPage() {
     setOcupado(true);
     setError('');
     try {
-      const r = await apiFetch<{ anulados: number }>(companyPath(`/periodos/cierre?ejercicio=${ejercicio}`), { method: 'DELETE' });
-      setAviso(`Cierre del ${ejercicio} deshecho: ${r.anulados} asientos anulados. El ejercicio vuelve a estar abierto.`);
+      const r = await apiFetch<{ anulados: number; cuentasAnualesRetiradas?: Array<{ id: string; version: number; estadoAnterior: string; forzada: boolean }> }>(companyPath(`/periodos/cierre?ejercicio=${ejercicio}`), { method: 'DELETE' });
+      // Las cuentas anuales generadas salen de un cierre que ya no existe: el servidor las deja en borrador (las listas también).
+      const retiradas = r.cuentasAnualesRetiradas?.length ?? 0;
+      const avisoCuentas =
+        retiradas > 0
+          ? ` ${retiradas === 1 ? '1 versión de las cuentas anuales ha quedado' : `${retiradas} versiones de las cuentas anuales han quedado`} en borrador: genera una nueva tras volver a cerrar.`
+          : '';
+      setAviso(`Cierre del ${ejercicio} deshecho: ${r.anulados} asientos anulados. El ejercicio vuelve a estar abierto.${avisoCuentas}`);
       aniosEmpresa.recargar();
       await cargar();
     } catch (e) {
