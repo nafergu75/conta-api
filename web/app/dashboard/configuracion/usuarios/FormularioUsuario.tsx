@@ -352,7 +352,7 @@ export default function FormularioUsuario(props: Props) {
                 <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                   <Info size={18} className="mt-0.5 shrink-0" aria-hidden />
                   <span>
-                    Este correo ya tiene usuario: se le dará acceso a esta empresa. No se cambian su nombre, su teléfono ni su contraseña.
+                    Este correo ya tiene usuario: se le dará acceso a esta empresa. No se cambian su nombre ni su teléfono. Por seguridad puede que se le cree una contraseña provisional nueva: si pasa, la verás al terminar y tendrás que dársela tú.
                   </span>
                 </p>
               )}
@@ -482,7 +482,7 @@ export default function FormularioUsuario(props: Props) {
           <fieldset className="flex flex-col gap-2 border-t border-slate-200 pt-4">
             <legend className="mb-2 text-sm font-semibold text-slate-900">Contraseña</legend>
             {correoExistente ? (
-              <p className="text-sm text-slate-600">Ya tiene su propia contraseña: no se le genera otra.</p>
+              <p className="text-sm text-slate-600">Ya tiene usuario. Si al darle este acceso hay que cambiarle la contraseña, la verás al terminar.</p>
             ) : (
               <>
                 <p className="flex items-center gap-2 text-sm font-medium text-slate-900">

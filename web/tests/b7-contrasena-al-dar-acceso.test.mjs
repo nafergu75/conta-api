@@ -36,3 +36,10 @@ test('Administración: al poner un acceso, si llega la provisional se guarda par
   assert.match(admin, /r\?\.contrasenaProvisional \? AVISO_CONTRASENA_POR_ACCESO/);
   assert.match(admin, /AVISO_CONTRASENA_POR_ACCESO =\s*'[^']*ya no sirve/);
 });
+
+test('B7-D1-R2: el formulario no promete que la contraseña no se toca', () => {
+  const f = readFileSync(new URL('../app/dashboard/configuracion/usuarios/FormularioUsuario.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(f, /ni su contraseña\./);
+  assert.doesNotMatch(f, /no se le genera otra/);
+  assert.match(f, /puede que se le cree una contraseña provisional nueva/);
+});
