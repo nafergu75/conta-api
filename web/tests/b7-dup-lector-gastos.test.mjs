@@ -55,7 +55,9 @@ test('la posible repetida: aviso ámbar con enlace a la grabada, que no bloquea'
   const trozo = /\{!leido\.duplicada && leido\.posibleRepetida && \(([\s\S]*?)\n {14}\)\}/.exec(pagina)?.[1];
   assert.ok(trozo, 'no está el aviso de la posible repetida');
   assert.match(trozo, /border-amber-200 bg-amber-50/);
-  assert.match(trozo, /\{textoPosibleRepetida\(leido\.posibleRepetida\)\}/);
+  assert.match(trozo, /textoPosibleRepetida\(leido\.posibleRepetida\)/);
+  // B7-DUP-R1: no se repite el texto que ya trae el panel.
+  assert.match(trozo, /startsWith\('Puede que esta factura ya esté grabada'\)/);
   assert.match(trozo, /href=\{`\/dashboard\/compras\/\$\{leido\.posibleRepetida\.facturaId\}`\}/);
   assert.match(trozo, /si es otra factura, puedes registrarla/);
   // No bloquea: no entra en numeroDuplicado, ni quita la casilla, ni marca el número como sin arreglo.

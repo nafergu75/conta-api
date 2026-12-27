@@ -677,7 +677,10 @@ export default function LectorGastosPage() {
               {/* Mismo proveedor, importe y fecha con otro número: avisa y deja registrarla. */}
               {!leido.duplicada && leido.posibleRepetida && (
                 <p role="status" className="break-words rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                  {textoPosibleRepetida(leido.posibleRepetida)}{' '}
+                  {/* B7-DUP-R1: si el panel de arriba ya lo dice (aviso guardado al leer), aquí solo el enlace. */}
+                  {(infoPanel?.generales ?? []).some((g) => g.mensaje.startsWith('Puede que esta factura ya esté grabada'))
+                    ? `Es la ${leido.posibleRepetida.numeroCompleto}.`
+                    : textoPosibleRepetida(leido.posibleRepetida)}{' '}
                   <Link href={`/dashboard/compras/${leido.posibleRepetida.facturaId}`} className="font-semibold underline">
                     Ver la factura grabada
                   </Link>
