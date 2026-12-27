@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Info, Plus, Receipt, Sparkle } from '@phosphor-icons/react';
-import { getUser, tieneAlgunPermiso } from '@/lib/auth';
+import { EVENTO_SESION, getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { anioEspana, mesEspana, nombreTrimestre } from '@/lib/anios';
 import { formatoImporte } from '@/lib/moneda';
@@ -215,29 +215,35 @@ export default function DashboardPage() {
   const proveedores = useLectura<FilaTerceroPanel[]>(`/movements/stats/gastos-por-proveedor?${qAnalisis}`, leerResumen);
 
   useEffect(() => {
-    const user = getUser();
-    setUserEmail(user?.email ?? '');
-    setAcceso({
-      // Mismos permisos que piden las rutas del servidor.
-      cobros: tieneAlgunPermiso(user, ['ventas:read', 'contabilidad:read']),
-      // Plazos de la AEAT: cada uno abre su modelo, y esas pantallas piden impuestos:read.
-      aeat: tieneAlgunPermiso(user, ['impuestos:read']),
-      // Aviso de la contabilidad del año anterior (GET /arranque/aviso pide contabilidad:read).
-      arranque: tieneAlgunPermiso(user, ['contabilidad:read']),
-      // Emitir una venta (POST /income-invoices) o registrar un gasto (POST /expense-invoices).
-      nuevaVenta: tieneAlgunPermiso(user, ['ventas:write']),
-      nuevoGasto: tieneAlgunPermiso(user, ['compras:write']),
-      // Abrir la ficha de una venta o de un cliente, y la de un gasto o de un proveedor.
-      abrirVentas: tieneAlgunPermiso(user, ['ventas:read', 'contabilidad:read']),
-      abrirGastos: tieneAlgunPermiso(user, ['compras:read', 'contabilidad:read']),
-      // Aviso de caducidad del certificado de VERI*FACTU (GET /verifactu/red-seguridad pide ventas:read).
-      verifactu: tieneAlgunPermiso(user, ['ventas:read']),
-      // Marcar un modelo como presentado fuera o guardar desde cuándo se llevan los impuestos.
-      impuestosEscribir: tieneAlgunPermiso(user, ['impuestos:write']),
-      // Lecturas del panel (GET /movements/stats/*): todas con Contabilidad o Tesorería; las ventas por cliente, también con Ventas.
-      leerResumen: tieneAlgunPermiso(user, ['contabilidad:read', 'tesoreria:read']),
-      leerVentasCliente: tieneAlgunPermiso(user, ['contabilidad:read', 'tesoreria:read', 'ventas:read']),
-    });
+    // Se vuelve a calcular cuando /auth/me actualiza la sesión (permisos cambiados desde la última visita).
+    const leer = () => {
+      const user = getUser();
+      setUserEmail(user?.email ?? '');
+      setAcceso({
+        // Mismos permisos que piden las rutas del servidor.
+        cobros: tieneAlgunPermiso(user, ['ventas:read', 'contabilidad:read']),
+        // Plazos de la AEAT: cada uno abre su modelo, y esas pantallas piden impuestos:read.
+        aeat: tieneAlgunPermiso(user, ['impuestos:read']),
+        // Aviso de la contabilidad del año anterior (GET /arranque/aviso pide contabilidad:read).
+        arranque: tieneAlgunPermiso(user, ['contabilidad:read']),
+        // Emitir una venta (POST /income-invoices) o registrar un gasto (POST /expense-invoices).
+        nuevaVenta: tieneAlgunPermiso(user, ['ventas:write']),
+        nuevoGasto: tieneAlgunPermiso(user, ['compras:write']),
+        // Abrir la ficha de una venta o de un cliente, y la de un gasto o de un proveedor.
+        abrirVentas: tieneAlgunPermiso(user, ['ventas:read', 'contabilidad:read']),
+        abrirGastos: tieneAlgunPermiso(user, ['compras:read', 'contabilidad:read']),
+        // Aviso de caducidad del certificado de VERI*FACTU (GET /verifactu/red-seguridad pide ventas:read).
+        verifactu: tieneAlgunPermiso(user, ['ventas:read']),
+        // Marcar un modelo como presentado fuera o guardar desde cuándo se llevan los impuestos.
+        impuestosEscribir: tieneAlgunPermiso(user, ['impuestos:write']),
+        // Lecturas del panel (GET /movements/stats/*): todas con Contabilidad o Tesorería; las ventas por cliente, también con Ventas.
+        leerResumen: tieneAlgunPermiso(user, ['contabilidad:read', 'tesoreria:read']),
+        leerVentasCliente: tieneAlgunPermiso(user, ['contabilidad:read', 'tesoreria:read', 'ventas:read']),
+      });
+    };
+    leer();
+    window.addEventListener(EVENTO_SESION, leer);
+    return () => window.removeEventListener(EVENTO_SESION, leer);
   }, []);
 
   /** Al cambiar de año se mantiene el mismo trimestre o mes del año nuevo (o «Todo el año»). */
