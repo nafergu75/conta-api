@@ -26,13 +26,39 @@ test('B8-IMP-05: la interfaz Empleado conoce datoIlegible', () => {
   assert.match(interfaz, /\n  datoIlegible\?: true;/);
 });
 
-test('B8-IMP-05: el listado etiqueta la ficha ilegible junto al nombre y no pinta «—» en el NAF', () => {
+test('B8-IMP-05: el listado etiqueta la ficha ilegible junto al nombre', () => {
   const fila = trozo(pagina, 'items.map((e) => (', '</tr>');
   assert.match(fila, /\{e\.datoIlegible && \(\s*<span className="ml-2 rounded bg-amber-50 px-1\.5 py-0\.5 text-xs font-medium text-amber-700"[^>]*>\s*Datos protegidos ilegibles\s*<\/span>\s*\)\}/);
   // La etiqueta va en la celda del nombre, antes del NIF.
   assert.ok(fila.indexOf('Datos protegidos ilegibles') < fila.indexOf('{e.nif}'));
-  // Sin NAF por ilegible no es lo mismo que sin NAF.
-  assert.match(fila, /\{e\.naf \?\? \(e\.datoIlegible \? 'No se puede leer' : '—'\)\}/);
+});
+
+// B8-IMP-05-R1: `datoIlegible` no dice que campo falla (NAF o discapacidad), asi
+// que la celda del NAF no puede afirmar que el NAF «no se puede leer»: un
+// trabajador que nunca tuvo NAF y cuya discapacidad no se abre salia asi.
+// La celda vuelve a «—»; quien avisa es la etiqueta junto al nombre.
+function celdaNaf() {
+  const fila = trozo(pagina, 'items.map((e) => (', '</tr>');
+  const m = fila.match(/<td className="whitespace-nowrap px-4 py-2 font-mono text-xs">\{(e\.naf[^\n]*)\}<\/td>/);
+  assert.ok(m, 'no encuentro la celda del NAF');
+  return m[1];
+}
+const pintaNaf = (e) => new Function('e', `return (${celdaNaf()});`)(e);
+
+test('B8-IMP-05-R1: sin NAF y con la discapacidad ilegible la celda del NAF dice «—»', () => {
+  assert.equal(pintaNaf({ naf: null, datoIlegible: true }), '—');
+});
+
+test('B8-IMP-05-R1: sin NAF y sin marca sigue en «—», y con NAF legible se ve el NAF', () => {
+  assert.equal(pintaNaf({ naf: null }), '—');
+  assert.equal(pintaNaf({ naf: '281234567890', datoIlegible: true }), '281234567890');
+  assert.equal(pintaNaf({ naf: '281234567890' }), '281234567890');
+});
+
+test('B8-IMP-05-R1: la celda del NAF no lleva el texto «No se puede leer»', () => {
+  assert.equal(celdaNaf(), "e.naf ?? '—'");
+  const fila = trozo(pagina, 'items.map((e) => (', '</tr>');
+  assert.doesNotMatch(fila, /No se puede leer/);
 });
 
 test('B8-IMP-05: el formulario de una ficha ilegible avisa arriba y no deja guardar', () => {
