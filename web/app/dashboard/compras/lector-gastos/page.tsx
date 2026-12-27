@@ -23,6 +23,7 @@ import {
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import FormFacturaGasto, { type FormInicial } from '@/components/compras/FormFacturaGasto';
 import { fechaCorta, type GastoRegistrado } from '@/lib/compras';
+import { textoBloqueoDuplicada, textoDuplicada, textoPosibleRepetida } from '@/lib/facturaRepetida';
 import {
   centimos,
   corregidosEnFormulario,
@@ -664,12 +665,23 @@ export default function LectorGastosPage() {
               )}
 
               {leido.duplicada && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                  Ya registraste esta factura ({leido.duplicada.numeroCompleto}).{' '}
+                <p className="break-words rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                  {textoDuplicada(leido.duplicada)}{' '}
                   <Link href={`/dashboard/compras/${leido.duplicada.facturaId}`} className="font-semibold underline">
-                    Ver la factura
+                    Ver la factura grabada
                   </Link>
                   {numeroCambiado ? ' Has cambiado el número: se comprobará otra vez al registrarla.' : ' Si el número se leyó mal, corrígelo abajo y podrás registrarla.'}
+                </p>
+              )}
+
+              {/* Mismo proveedor, importe y fecha con otro número: avisa y deja registrarla. */}
+              {!leido.duplicada && leido.posibleRepetida && (
+                <p role="status" className="break-words rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                  {textoPosibleRepetida(leido.posibleRepetida)}{' '}
+                  <Link href={`/dashboard/compras/${leido.posibleRepetida.facturaId}`} className="font-semibold underline">
+                    Ver la factura grabada
+                  </Link>
+                  {' '}Comprueba el número antes de guardar: si es otra factura, puedes registrarla.
                 </p>
               )}
 
@@ -723,7 +735,7 @@ export default function LectorGastosPage() {
                 onMarcasVigentes={setVigentes}
                 numeroDuplicado={
                   leido.duplicada
-                    ? { numero: inicialForm.numeroFacturaProveedor ?? '', mensaje: `Ya registraste esta factura (${leido.duplicada.numeroCompleto}): no se registra dos veces. Si el número se leyó mal, corrígelo.` }
+                    ? { numero: inicialForm.numeroFacturaProveedor ?? '', mensaje: textoBloqueoDuplicada(leido.duplicada) }
                     : undefined
                 }
                 numeroRectificadaLeida={leidaRect?.numeroRectificada ?? null}
