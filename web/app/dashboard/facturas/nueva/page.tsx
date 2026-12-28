@@ -1269,7 +1269,8 @@ function FormularioFactura() {
   };
 
   // Mismo calculo que el servidor (redondeo por linea), para que lo que se ve sea lo que se emite.
-  // Las rectificativas redondean con signo (-0,525 da -0,53), como el servidor. Con la plantilla A,
+  // Todas las facturas redondean con signo (-0,525 da -0,53), como el servidor, para que una línea y su
+  // descuento en negativo se anulen (A-1); el IEEPNR, igual. Con la plantilla A,
   // sin descuento, con el IEEPNR de cada línea dentro de su base y el IVA por tipo. Con la B, sin
   // descuento, la cantidad de la unidad del precio (los m² o las piezas) y el IVA por tipo.
   const lineasCalculo = useMemo(
@@ -1282,7 +1283,7 @@ function FormularioFactura() {
           descuentoPorcentaje: sinDescuento ? 0 : num(l.descuentoPorcentaje),
           tipoIva: l.tipoIva,
           tipoRetencion: irpf,
-          ...(kg && tipoIeepnr ? { ieepnr: calcularIeepnr(kg, tipoIeepnr, { simetrico: esRect }) } : {}),
+          ...(kg && tipoIeepnr ? { ieepnr: calcularIeepnr(kg, tipoIeepnr, { simetrico: true }) } : {}),
         };
       }),
     [lineas, irpf, envases, ceramica, sinDescuento, tipoIeepnr, esRect],
