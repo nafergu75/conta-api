@@ -44,10 +44,16 @@ export interface Totales {
   porTipo: Array<{ tipoIva: number; base: number; cuota: number }>;
 }
 
-/** El redondeo de siempre de las facturas en su moneda (no tocar). */
-const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100;
 const cent = (n: number): number => Math.round(n * 100);
 const sinCeroNegativo = (n: number): number => (n === 0 ? 0 : n);
+/**
+ * Redondeo al céntimo de las facturas de venta en su moneda, el mismo que el
+ * servidor (src/domain/importesFactura.ts): si se cambia uno, se cambia el otro.
+ * Se redondea el valor ya limpio del error binario, para que un empate de medio
+ * céntimo suba: 21,50 al 21 % son 4,515 y dan 4,52. En negativo, la mitad hacia
+ * arriba (-0,525 da -0,52); las rectificativas usan round2Simetrico.
+ */
+export const round2 = (n: number): number => sinCeroNegativo(Math.round(Number((n * 100).toPrecision(15))) / 100);
 const sumar = (valores: number[]): number => sinCeroNegativo(valores.reduce((a, v) => a + cent(v), 0) / 100);
 
 /**

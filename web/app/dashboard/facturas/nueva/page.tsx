@@ -20,7 +20,7 @@ import {
   textoTipo,
   tipoParaEditar,
 } from '@/lib/moneda';
-import { calcularFactura } from '@/lib/divisas';
+import { calcularFactura, round2 } from '@/lib/divisas';
 import { conDevengoFuera, useContextoFiscal, type AvisoFiscal } from '@/lib/fiscal';
 import { EVENTO_SESION, getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
@@ -333,7 +333,8 @@ const num = (s: string): number => {
   const n = Number(String(s).replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
 };
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+// El redondeo de los importes de la pantalla es el de la vista previa (lib/divisas.ts), el mismo que el servidor.
+const r2 = round2;
 // Hoy en España: entre las 00:00 y las 02:00 el dia UTC todavia seria ayer.
 const hoy = () => hoyEspana();
 const masDias = (fecha: string, dias: number) => {
