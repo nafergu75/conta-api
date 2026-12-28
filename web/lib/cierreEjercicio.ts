@@ -5,7 +5,8 @@
  * La vista del cierre trae en `avisosAConfirmar` los avisos que piden la casilla «Lo sé, cierro
  * igualmente»: año sin terminar, Impuesto sobre Sociedades sin apuntar, IVA sin liquidar y la
  * 129 con el resultado del año anterior. El servidor no cierra con alguno de ellos si el cuerpo
- * no lleva `confirmoAvisos: true` (400, código CIERRE_AVISOS_SIN_CONFIRMAR).
+ * no lleva `confirmoAvisos: true` y ese aviso entre los vistos, `avisosConfirmados` (400, código
+ * CIERRE_AVISOS_SIN_CONFIRMAR).
  */
 
 export const TEXTO_CASILLA_AVISOS = 'Lo sé, cierro igualmente';
@@ -28,14 +29,12 @@ export function puedeConfirmarCierre(vista: VistaConAvisos, marcada: boolean | u
 
 /**
  * Cuerpo del POST del cierre. `confirmoAvisos` va a true solo si había avisos a la vista y la
- * casilla está marcada: sin avisos en pantalla no se da nada por visto (si entre tanto salió
- * alguno, el servidor rechaza el cierre y la pantalla lo enseña).
+ * casilla está marcada, y `avisosConfirmados` dice cuáles se vieron: si entre tanto salió otro,
+ * el servidor rechaza el cierre y la pantalla lo enseña.
  */
-export function cuerpoCierre(vista: VistaConAvisos, opciones: { reemplazarApertura: boolean; asumoAvisos: boolean }): { reemplazarApertura: boolean; confirmoAvisos: boolean } {
-  return {
-    reemplazarApertura: opciones.reemplazarApertura,
-    confirmoAvisos: avisosQueConfirmar(vista).length > 0 && opciones.asumoAvisos === true,
-  };
+export function cuerpoCierre(vista: VistaConAvisos, opciones: { reemplazarApertura: boolean; asumoAvisos: boolean }): { reemplazarApertura: boolean; confirmoAvisos: boolean; avisosConfirmados: string[] } {
+  const avisosConfirmados = opciones.asumoAvisos === true ? avisosQueConfirmar(vista) : [];
+  return { reemplazarApertura: opciones.reemplazarApertura, confirmoAvisos: avisosConfirmados.length > 0, avisosConfirmados };
 }
 
 /** ¿El rechazo del servidor (sus `details`) es por avisos sin confirmar? */

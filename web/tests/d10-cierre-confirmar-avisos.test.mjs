@@ -46,11 +46,16 @@ test('sin avisos que confirmar no se pide casilla', () => {
   assert.equal(puedeConfirmarCierre({}, false), true);
 });
 
-test('el cuerpo del cierre lleva confirmoAvisos: true solo con avisos a la vista y la casilla marcada', () => {
-  assert.deepEqual(cuerpoCierre({ avisosAConfirmar: [IVA] }, { reemplazarApertura: false, asumoAvisos: true }), { reemplazarApertura: false, confirmoAvisos: true });
-  assert.deepEqual(cuerpoCierre({ avisosAConfirmar: [IVA] }, { reemplazarApertura: true, asumoAvisos: false }), { reemplazarApertura: true, confirmoAvisos: false });
+// G5-R2: van también los avisos que se vieron. El servidor los compara con los del momento y no cierra si ha salido otro.
+test('el cuerpo del cierre lleva confirmoAvisos: true y los avisos vistos, solo con avisos a la vista y la casilla marcada', () => {
+  assert.deepEqual(cuerpoCierre({ avisosAConfirmar: [ANIO, IVA] }, { reemplazarApertura: false, asumoAvisos: true }), {
+    reemplazarApertura: false,
+    confirmoAvisos: true,
+    avisosConfirmados: [ANIO, IVA],
+  });
+  assert.deepEqual(cuerpoCierre({ avisosAConfirmar: [IVA] }, { reemplazarApertura: true, asumoAvisos: false }), { reemplazarApertura: true, confirmoAvisos: false, avisosConfirmados: [] });
   // Sin avisos en pantalla no se da nada por visto: si entre tanto salió uno, el servidor lo rechaza y la pantalla lo enseña.
-  assert.deepEqual(cuerpoCierre({ avisosAConfirmar: [] }, { reemplazarApertura: false, asumoAvisos: true }), { reemplazarApertura: false, confirmoAvisos: false });
+  assert.deepEqual(cuerpoCierre({ avisosAConfirmar: [] }, { reemplazarApertura: false, asumoAvisos: true }), { reemplazarApertura: false, confirmoAvisos: false, avisosConfirmados: [] });
 });
 
 test('reconoce el rechazo del servidor por avisos sin confirmar', () => {
