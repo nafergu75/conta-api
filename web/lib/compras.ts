@@ -490,6 +490,22 @@ export interface PosibleRepetidaGasto {
   mensaje?: string;
 }
 
+/**
+ * D5: el 400 del lector al registrar cuando hay una factura parecida ya grabada
+ * que nadie ha confirmado (apareció después de leer, o por corregir la fecha o el
+ * importe): esa factura, para enseñarla. null en cualquier otro error.
+ */
+export function repetidaPorConfirmar(err: unknown): PosibleRepetidaGasto | null {
+  if (!(err instanceof ApiError) || err.status !== 400 || !err.detalles || typeof err.detalles !== 'object') return null;
+  const d = err.detalles as { codigo?: unknown; posibleRepetida?: PosibleRepetidaGasto | null };
+  return d.codigo === 'FALTA_REVISION' && typeof d.posibleRepetida?.facturaId === 'string' ? d.posibleRepetida : null;
+}
+
+/** D5: lo que se añade al cuerpo al registrar. La confirmación vale solo para la factura parecida que se enseña. */
+export function confirmacionRepetida(repetida: PosibleRepetidaGasto | null, vistaId: string | null): { repetidaVista?: string } {
+  return repetida && vistaId === repetida.facturaId ? { repetidaVista: repetida.facturaId } : {};
+}
+
 /** POST /gastos-extractor/extraer-ia */
 export interface GastoExtraido {
   numeroFactura: string | null;
