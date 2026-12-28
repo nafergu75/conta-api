@@ -25,7 +25,16 @@ import { refrescarAniosEmpresa } from '@/lib/useAniosEmpresa';
 import { diasEntre } from '@/lib/aeatCalendar';
 import { errorTamanoSubida } from '@/lib/limiteSubida';
 import { DatosMemoria } from './DatosMemoria';
-import { TEXTO_CONFIRMAR_FORZAR, puedeDescargarXbrl, puedeForzarLista, xbrlPendienteDeLista } from '@/lib/cuentasAnuales';
+import {
+  MOTIVO_FORZAR_MAX,
+  TEXTO_CONFIRMAR_FORZAR,
+  cuerpoForzarLista,
+  faltaMotivoForzar,
+  memoriaIncompleta,
+  puedeDescargarXbrl,
+  puedeForzarLista,
+  xbrlPendienteDeLista,
+} from '@/lib/cuentasAnuales';
 import { cuerpoFechasCuentas, tituloDeposito } from '@/lib/fechasCuentas';
 import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 
@@ -895,6 +904,7 @@ function DialogoRegistro({
   const [archivo, setArchivo] = useState<File | null>(null);
   const [falta, setFalta] = useState('');
   const [asumo, setAsumo] = useState(false);
+  const [motivo, setMotivo] = useState('');
 
   const titulo = {
     presentarCuentas: 'Anotar presentación de las cuentas',
@@ -923,9 +933,11 @@ function DialogoRegistro({
         'Resolución anotada.',
       );
     } else if (dialogo.tipo === 'forzarLista') {
+      const sinMotivo = faltaMotivoForzar(dialogo.cuentas, motivo);
+      if (sinMotivo) return setFalta(sinMotivo);
       if (!asumo) return setFalta('Marca la casilla para confirmar que asumes la revisión de la memoria.');
       onEnviar(
-        () => apiFetch(`/annual-accounts/${dialogo.cuentas.id}/forzar-lista`, { method: 'POST', body: JSON.stringify({ confirmo: true }) }),
+        () => apiFetch(`/annual-accounts/${dialogo.cuentas.id}/forzar-lista`, { method: 'POST', body: JSON.stringify(cuerpoForzarLista(motivo)) }),
         `Versión v${dialogo.cuentas.version} marcada como lista para presentar.`,
       );
     } else if (dialogo.tipo === 'presentarExpediente') {
@@ -1011,6 +1023,23 @@ function DialogoRegistro({
                     <li key={i}>{b}</li>
                   ))}
                 </ul>
+              </div>
+            )}
+            {memoriaIncompleta(dialogo.cuentas) && (
+              <div>
+                <label htmlFor="d-motivo" className="block font-medium text-slate-700">Por qué das por buena la memoria así</label>
+                <textarea
+                  id="d-motivo"
+                  rows={3}
+                  maxLength={MOTIVO_FORZAR_MAX}
+                  value={motivo}
+                  onChange={(e) => setMotivo(e.target.value)}
+                  aria-describedby="d-motivo-ayuda"
+                  className={campo}
+                />
+                <p id="d-motivo-ayuda" className="mt-1 text-xs text-slate-500">
+                  Entre 10 y 500 caracteres. Por ejemplo: «La sociedad no tiene trabajadores, ese dato no aplica».
+                </p>
               </div>
             )}
             <label className="flex items-start gap-3 rounded-lg border border-slate-200 p-3">
