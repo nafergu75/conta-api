@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle, Clock, Eye, Plus, XCircle, type Icon as IconoPhosphor } from '@phosphor-icons/react';
-import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte } from '@/lib/moneda';
 import { conflictoGasto, enlaceRecibidaTarde, fechaCorta, type Rectificar303, textoPeriodoModelo } from '@/lib/compras';
@@ -104,6 +104,12 @@ const sumas = (a: Asiento) => ({
 const estadoDe = (estado: string) =>
   ESTADO_CONFIG[estado] ?? { color: 'bg-slate-100 text-slate-700 border-slate-200', icon: Clock, label: estado || 'Sin estado', ayuda: '' };
 
+/** 409 al aprobar un borrador de amortización que ningún cálculo en vigor tiene (D13): solo se puede anular, desde su ficha. */
+const esAmortizacionSinCalculo = (err: unknown): boolean => {
+  if (!(err instanceof ApiError) || err.status !== 409) return false;
+  return (err.detalles as { codigo?: unknown } | null | undefined)?.codigo === 'AMORTIZACION_SIN_CALCULO';
+};
+
 const campo =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent-600 focus:border-accent-600';
 
@@ -123,6 +129,8 @@ export default function MotorContablePage() {
   const [recibidaTarde, setRecibidaTarde] = useState<{ mensaje: string; facturaId: string; numero: string } | null>(null);
   // Abono que reduce el IVA de un 303 ya presentado: se aprueba si se confirma.
   const [rectificar303, setRectificar303] = useState<{ mensaje: string; asiento: Asiento; datos: Rectificar303; facturaId: string | null } | null>(null);
+  // Borrador de amortización sin cálculo en vigor: no se aprueba, se anula desde su ficha.
+  const [sinCalculo, setSinCalculo] = useState<{ mensaje: string; asientoId: string; numero: string } | null>(null);
   const [toasts, setToasts] = useState<Array<{ id: string; type: ToastType; title: string; message?: string }>>([]);
 
   const cargar = useCallback(async () => {
@@ -168,6 +176,7 @@ export default function MotorContablePage() {
     if (!confirmado) setConfirmar({ asiento: a, cargando: true });
     setRecibidaTarde(null);
     setRectificar303(null);
+    setSinCalculo(null);
     try {
       await apiFetch(companyPath(`/accounting/journal-entries/${encodeURIComponent(a.id)}/approve`), {
         method: 'POST',
@@ -194,6 +203,12 @@ export default function MotorContablePage() {
       if (c?.fechaRegistro && c.facturaId) {
         // No es un fallo que se arregle reintentando: hay que poner la fecha en la factura.
         setRecibidaTarde({ mensaje: errorMessage(err), facturaId: c.facturaId, numero: a.numeroAsiento });
+        setConfirmar({ asiento: null, cargando: false });
+        return;
+      }
+      if (esAmortizacionSinCalculo(err)) {
+        // Reintentar no sirve, y el botón «Anular» que dice el motivo está en la ficha.
+        setSinCalculo({ mensaje: errorMessage(err), asientoId: a.id, numero: a.numeroAsiento });
         setConfirmar({ asiento: null, cargando: false });
         return;
       }
@@ -327,6 +342,25 @@ export default function MotorContablePage() {
               Poner la fecha en que la recibiste <ArrowRight size={14} />
             </Link>
             <button type="button" onClick={() => setRecibidaTarde(null)} className="font-medium text-amber-800 hover:underline">
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {sinCalculo && (
+        <div role="alert" className="mb-4 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p>
+            <span className="font-semibold">No se ha aprobado el asiento {sinCalculo.numero}.</span> {sinCalculo.mensaje}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href={`/dashboard/motor-contable/${encodeURIComponent(sinCalculo.asientoId)}`}
+              className="inline-flex items-center gap-1 font-semibold text-amber-900 underline"
+            >
+              Abrir el asiento para anularlo <ArrowRight size={14} />
+            </Link>
+            <button type="button" onClick={() => setSinCalculo(null)} className="font-medium text-amber-800 hover:underline">
               Cerrar
             </button>
           </div>
