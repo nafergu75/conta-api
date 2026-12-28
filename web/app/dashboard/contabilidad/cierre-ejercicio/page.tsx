@@ -4,13 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowCounterClockwise, ArrowRight, CheckCircle, LockKey, LockKeyOpen } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/dashboard/components/Tooltip';
-import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { boton, botonSecundario, campo, Dato, eur, fechaEs, Mensajes, num } from '../importacion';
 import SelectorAnio from '@/components/SelectorAnio';
 import { anioDeTexto, anioEspana, rangoAnios } from '@/lib/anios';
 import { useAniosEmpresa } from '@/lib/useAniosEmpresa';
 import { AplicacionResultado } from '@/components/contabilidad/AplicacionResultado';
+import { avisosQueConfirmar, cuerpoCierre, faltaConfirmarAvisos, puedeConfirmarCierre, TEXTO_CASILLA_AVISOS } from '@/lib/cierreEjercicio';
 
 /**
  * Cierre del ejercicio y traspaso de saldos: regularizacion (6/7 a la 129),
@@ -38,6 +39,8 @@ interface VistaCierre {
   cierreExistente: Array<{ id: string; numero: string; tipo: string; fecha: string }>;
   siguiente: { ejercicio: number; existe: boolean; apertura: { id: string; numero: string } | null; otrosAsientos: number; cerrado: boolean };
   avisos: string[];
+  /** D10: los avisos que hay que confirmar con la casilla para poder cerrar. */
+  avisosAConfirmar?: string[];
   motivosBloqueo: string[];
   puedeCerrar: boolean;
   puedeDeshacer: boolean;
@@ -84,12 +87,15 @@ export default function CierreEjercicioPage() {
   const [cargando, setCargando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
+  // D10: casilla «Lo sé, cierro igualmente». Vale solo para los avisos de la vista que se está viendo.
+  const [asumoAvisos, setAsumoAvisos] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
 
   const cargar = useCallback(async () => {
     setCargando(true);
     setError('');
+    setAsumoAvisos(false);
     try {
       setVista(await apiFetch<VistaCierre>(companyPath(`/periodos/cierre?ejercicio=${ejercicio}${reemplazarApertura ? '&reemplazarApertura=1' : ''}`)));
     } catch (e) {
@@ -110,7 +116,7 @@ export default function CierreEjercicioPage() {
     try {
       const r = await apiFetch<{ resultadoEjercicio: number; numeros: Record<string, string> }>(companyPath(`/periodos/cierre?ejercicio=${ejercicio}`), {
         method: 'POST',
-        body: JSON.stringify({ reemplazarApertura }),
+        body: JSON.stringify(cuerpoCierre(vista, { reemplazarApertura, asumoAvisos })),
       });
       setAviso(
         `Ejercicio ${ejercicio} cerrado con un resultado de ${eur.format(r.resultadoEjercicio)}. Asientos: ${Object.entries(r.numeros)
@@ -122,6 +128,8 @@ export default function CierreEjercicioPage() {
       aniosEmpresa.recargar();
       await cargar();
     } catch (e) {
+      // D10: ha salido un aviso que no estaba en pantalla. Se recalcula la vista para enseñarlo con su casilla.
+      if (e instanceof ApiError && faltaConfirmarAvisos(e.detalles)) await cargar();
       setError(errorMessage(e));
     } finally {
       setOcupado(false);
@@ -323,11 +331,32 @@ export default function CierreEjercicioPage() {
                     Después no se podrán añadir asientos al {vista.ejercicio}. Si te equivocas, podrás deshacer el cierre mientras el {vista.siguiente.ejercicio} no tenga más
                     asientos que la apertura.
                   </p>
+                  {avisosQueConfirmar(vista).length > 0 && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                      <p className="font-medium">Antes de cerrar, ten en cuenta:</p>
+                      <ul className="mt-1 list-disc space-y-1 pl-5">
+                        {avisosQueConfirmar(vista).map((a) => (
+                          <li key={a}>{a}</li>
+                        ))}
+                      </ul>
+                      <label className="mt-3 flex items-start gap-2 font-medium">
+                        <input type="checkbox" className="mt-1" checked={asumoAvisos} disabled={ocupado} onChange={(e) => setAsumoAvisos(e.target.checked)} />
+                        <span>{TEXTO_CASILLA_AVISOS}</span>
+                      </label>
+                    </div>
+                  )}
                   <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <button onClick={() => setConfirmando(false)} disabled={ocupado} className={botonSecundario}>
+                    <button
+                      onClick={() => {
+                        setConfirmando(false);
+                        setAsumoAvisos(false);
+                      }}
+                      disabled={ocupado}
+                      className={botonSecundario}
+                    >
                       Cancelar
                     </button>
-                    <button onClick={cerrar} disabled={ocupado} className={boton}>
+                    <button onClick={cerrar} disabled={ocupado || !puedeConfirmarCierre(vista, asumoAvisos)} className={boton}>
                       {ocupado ? 'Cerrando...' : 'Sí, cerrar el ejercicio'}
                     </button>
                   </div>
