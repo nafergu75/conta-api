@@ -11,7 +11,7 @@ import { useAvisoPlanAnterior } from '@/components/contabilidad/AvisoPlanAnterio
 import { formatoImporte, parseImporte } from '@/lib/moneda';
 import { conDevengoFuera, conNombreNumeroFiscal, nombreNumeroFiscal, numeroFiscalEnFrase, origenDePais, PAISES, pareceNifIvaUe, useDifiereIvaImportacion, useEmpresaEspanola } from '@/lib/fiscal';
 import { bloqueoDuaPorDiferimiento } from '@/lib/duaGasto';
-import { cuotaIvaAlCorregir, faltaEnCuotaIva } from '@/lib/cuotaIvaGasto';
+import { conCambiosDeLinea, cuotaIvaEnPositivo, cuotaIvaEscrita, faltaEnCuotaIva } from '@/lib/cuotaIvaGasto';
 import { avisoProveedorExtranjero, rotuloIvaIntra, TIPOS_IVA_INTRA } from '@/lib/ivaIntraGasto';
 import {
   calcularTotales,
@@ -216,9 +216,6 @@ interface LineaForm {
   cuotaIva: string;
 }
 
-/** D6: lo que cambia la cuota calculada de una línea. Al tocarlo, la cuota escrita se vacía: quedaría vieja y el servidor daría 400. */
-const CAMBIA_LA_CUOTA: Array<keyof LineaForm> = ['cantidad', 'precio', 'descuento', 'tipoIva'];
-
 /** Porcentajes de IVA deducible que ofrece la pantalla (el servidor admite cualquier entero de 0 a 100). */
 const OPCIONES_DEDUCIBLE: Array<[number, string]> = [
   [100, '100 %'],
@@ -277,7 +274,7 @@ const copiaDeOriginal = (d: DatosParaRectificar): LineaForm[] =>
     porcentajeDeducible: l.porcentajeDeducible ?? 100,
     deducibleDeOriginal: true,
     // D6: si la original lleva la cuota del proveedor (no la calculada), el abono espejo la trae para dejarla a cero.
-    cuotaIva: numeroATexto(cuotaIvaAlCorregir(l) === undefined ? undefined : Math.abs(l.ivaImporte)),
+    cuotaIva: numeroATexto(cuotaIvaEnPositivo(l)),
   }));
 
 const esEspana = (pais: string) => {
@@ -497,7 +494,7 @@ export default function FormFacturaGasto({
         tipoIva: l.tipoIva,
         tipoRetencion: conRetencion ? l.tipoRetencion : 0,
         // D6: la cuota escrita, con el signo de la línea (NaN si no se lee: se avisa al guardar). Solo en líneas con IVA.
-        ...(l.tipoIva > 0 && l.cuotaIva.trim() ? { cuotaIva: signo * parseImporte(l.cuotaIva) + 0 } : {}),
+        ...cuotaIvaEscrita(l, signo, parseImporte),
       })),
     [lineas, conRetencion, signo],
   );
@@ -636,7 +633,7 @@ export default function FormFacturaGasto({
   const muestraDeducible = (l: LineaForm) => !empresaExtranjera && (l.tipoIva > 0 || esIntra || conIsp || l.porcentajeDeducible !== 100);
   // D6: al cambiar la cantidad, el precio, el descuento o el tipo, la cuota escrita se vacía (vuelve la calculada).
   const cambiarLinea = (clave: number, cambios: Partial<LineaForm>) =>
-    setLineas((ls) => ls.map((l) => (l.clave === clave ? { ...l, ...(CAMBIA_LA_CUOTA.some((k) => k in cambios) ? { cuotaIva: '' } : {}), ...cambios } : l)));
+    setLineas((ls) => ls.map((l) => (l.clave === clave ? conCambiosDeLinea(l, cambios) : l)));
 
   const cambiarFecha = (v: string) => {
     setFechaEmision(v);

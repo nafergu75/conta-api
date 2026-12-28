@@ -6,10 +6,44 @@
 // totales y la pantalla de corregir la usan. Se ejecuta con `npm test` (node:test).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+import ts from 'typescript';
 import { cuotaIvaAlCorregir, cuotaIvaCalculada, faltaEnCuotaIva, ivaDeLinea, MARGEN_CUOTA_IVA_CENT } from '../lib/cuotaIvaGasto.ts';
 
 const leer = (ruta) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
+
+// C-D6-1: lo que hace el formulario con la cuota se ejecuta, no se busca en el texto.
+// lib/cuotaIvaGasto.ts, lib/moneda.ts, lib/anios.ts y lib/compras.ts se transpilan aquí mismo (como en
+// b9-3-01-redondeo-vista-previa.test.mjs); de lib/api.ts solo hace falta la clase del error.
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const dir = mkdtempSync(path.join(tmpdir(), 'd6-cuota-'));
+for (const nombre of ['cuotaIvaGasto', 'moneda', 'anios', 'compras']) {
+  const js = ts
+    .transpileModule(readFileSync(path.join(raiz, `lib/${nombre}.ts`), 'utf-8'), {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    })
+    .outputText.replace(/from ['"]\.\/(api|cuotaIvaGasto|anios)['"]/g, "from './$1.mjs'");
+  writeFileSync(path.join(dir, `${nombre}.mjs`), js);
+}
+writeFileSync(path.join(dir, 'api.mjs'), 'export class ApiError extends Error {}\n');
+const traer = (nombre) => import(pathToFileURL(path.join(dir, `${nombre}.mjs`)).href);
+const ayuda = await traer('cuotaIvaGasto');
+const { parseImporte } = await traer('moneda');
+const { calcularLinea, calcularTotales } = await traer('compras');
+
+/** Los valores de una línea del formulario, montados como en FormFacturaGasto.tsx (`valores`). */
+const valorDeLinea = (l, signo) => ({
+  cantidad: parseImporte(l.cantidad),
+  precioUnitario: signo * parseImporte(l.precio) + 0,
+  descuentoPorcentaje: l.descuento,
+  tipoIva: l.tipoIva,
+  tipoRetencion: 0,
+  ...ayuda.cuotaIvaEscrita(l, signo, parseImporte),
+});
+const lineaForm = (extra = {}) => ({ descripcion: 'Género', cantidad: '1', precio: '21,50', descuento: 0, tipoIva: 21, cuotaIva: '', ...extra });
 
 test('la cuota calculada: base × tipo con el redondeo del servidor (y su espejo en negativo)', () => {
   assert.equal(cuotaIvaCalculada(21.5, 21), 4.51);
@@ -68,22 +102,83 @@ test('C-D6-3: con tipo de IVA mayor que 0 y cuota calculada 0,00 €, el aviso n
   assert.match(leer('../components/compras/FormFacturaGasto.tsx'), /faltaEnCuotaIva\(signo \* escrita, cuotaCalculada\(i\), lineas\[i\]\.tipoIva\)/);
 });
 
-test('el cálculo de totales del formulario (lib/compras.ts) usa la cuota escrita de la línea', () => {
-  const compras = leer('../lib/compras.ts');
-  assert.match(compras, /export interface LineaParaCalculo \{[^}]*cuotaIva\?: number;/s);
-  assert.match(compras, /iva: ivaDeLinea\(cuotaIvaCalculada\(base, l\.tipoIva\), l\.cuotaIva\)/);
+test('C-D6-1: la cuota escrita se manda con el signo de la línea, y solo si hay algo escrito en una línea con IVA', () => {
+  assert.deepEqual(ayuda.cuotaIvaEscrita(lineaForm({ cuotaIva: '4,52' }), 1, parseImporte), { cuotaIva: 4.52 });
+  // Abono por diferencias: se escribe en positivo y «Reduce el importe» le pone el signo menos (el servidor da 400 si llega +4,52 con precio -21,50).
+  assert.deepEqual(ayuda.cuotaIvaEscrita(lineaForm({ cuotaIva: '4,52' }), -1, parseImporte), { cuotaIva: -4.52 });
+  // Vacía, con espacios o en una línea al 0 %: no va en el cuerpo.
+  assert.deepEqual(ayuda.cuotaIvaEscrita(lineaForm(), 1, parseImporte), {});
+  assert.deepEqual(ayuda.cuotaIvaEscrita(lineaForm({ cuotaIva: '   ' }), -1, parseImporte), {});
+  assert.deepEqual(ayuda.cuotaIvaEscrita(lineaForm({ tipoIva: 0, cuotaIva: '4,52' }), 1, parseImporte), {});
+  // Lo que no se lee llega como NaN (se avisa al guardar), y un 0 en un abono no sale como -0.
+  assert.ok(Number.isNaN(ayuda.cuotaIvaEscrita(lineaForm({ cuotaIva: 'abc' }), 1, parseImporte).cuotaIva));
+  assert.ok(Object.is(ayuda.cuotaIvaEscrita(lineaForm({ cuotaIva: '0' }), -1, parseImporte).cuotaIva, 0));
 });
 
-test('el formulario: campo «Cuota de IVA» por línea, se manda solo si se escribe y se vacía al cambiar la base o el tipo', () => {
+test('C-D6-1: el total de la línea y de la factura salen de la cuota escrita (21,50 al 21 % con «4,52»: 26,02)', () => {
+  const con = valorDeLinea(lineaForm({ cuotaIva: '4,52' }), 1);
+  assert.deepEqual(calcularLinea(con), { base: 21.5, iva: 4.52, retencion: 0 });
+  const t = calcularTotales([con]);
+  assert.deepEqual([t.base, t.iva, t.total], [21.5, 4.52, 26.02]);
+  assert.deepEqual(t.ivaPorTipo, [{ tipo: 21, base: 21.5, cuota: 4.52 }]);
+  // En un abono (signo -1): -4,52 y -26,02.
+  const abono = valorDeLinea(lineaForm({ cuotaIva: '4,52' }), -1);
+  assert.equal(abono.precioUnitario, -21.5);
+  assert.equal(abono.cuotaIva, -4.52);
+  const ta = calcularTotales([abono]);
+  assert.deepEqual([ta.base, ta.iva, ta.total], [-21.5, -4.52, -26.02]);
+  // Sin cuota escrita, o al 0 %: la calculada, y el cuerpo va sin cuotaIva.
+  const sin = valorDeLinea(lineaForm(), 1);
+  assert.ok(!('cuotaIva' in sin));
+  assert.deepEqual([calcularTotales([sin]).iva, calcularTotales([sin]).total], [4.51, 26.01]);
+  const exenta = valorDeLinea(lineaForm({ tipoIva: 0, cuotaIva: '4,52' }), 1);
+  assert.ok(!('cuotaIva' in exenta));
+  assert.deepEqual([calcularTotales([exenta]).iva, calcularTotales([exenta]).total], [0, 21.5]);
+  // Dos líneas, cada una con su cuota.
+  const dos = calcularTotales([con, valorDeLinea(lineaForm({ precio: '10', cuotaIva: '2,11' }), 1)]);
+  assert.deepEqual([dos.base, dos.iva, dos.total], [31.5, 6.63, 38.13]);
+});
+
+test('C-D6-1: cambiar cantidad, precio, descuento o tipo vacía la cuota escrita; lo demás la conserva', () => {
+  const l = lineaForm({ clave: 7, cuotaIva: '4,52' });
+  assert.deepEqual([...ayuda.CAMBIA_LA_CUOTA_IVA], ['cantidad', 'precio', 'descuento', 'tipoIva']);
+  assert.deepEqual(ayuda.conCambiosDeLinea(l, { precio: '30' }), { ...l, precio: '30', cuotaIva: '' });
+  assert.deepEqual(ayuda.conCambiosDeLinea(l, { cantidad: '2' }), { ...l, cantidad: '2', cuotaIva: '' });
+  assert.deepEqual(ayuda.conCambiosDeLinea(l, { descuento: 10 }), { ...l, descuento: 10, cuotaIva: '' });
+  assert.deepEqual(ayuda.conCambiosDeLinea(l, { tipoIva: 10 }), { ...l, tipoIva: 10, cuotaIva: '' });
+  // La descripción, la retención o la propia cuota no la vacían.
+  assert.deepEqual(ayuda.conCambiosDeLinea(l, { descripcion: 'Portes' }), { ...l, descripcion: 'Portes' });
+  assert.deepEqual(ayuda.conCambiosDeLinea(l, { tipoRetencion: 15 }), { ...l, tipoRetencion: 15 });
+  assert.deepEqual(ayuda.conCambiosDeLinea(l, { cuotaIva: '4,53' }), { ...l, cuotaIva: '4,53' });
+  // Si el mismo cambio trae precio y cuota (una lectura), manda la cuota que trae.
+  assert.deepEqual(ayuda.conCambiosDeLinea(l, { precio: '30', cuotaIva: '6,31' }), { ...l, precio: '30', cuotaIva: '6,31' });
+  // No toca la línea que recibe.
+  assert.equal(l.cuotaIva, '4,52');
+});
+
+test('C-D6-1: la cuota de la original que trae el abono espejo va en positivo, y solo si es la escrita', () => {
+  assert.equal(ayuda.cuotaIvaEnPositivo({ baseLine: 21.5, tipoIva: 21, ivaImporte: 4.52 }), 4.52);
+  // Línea guardada de un abono: base -21,50 e IVA -4,52 → el campo se abre con 4,52.
+  assert.equal(ayuda.cuotaIvaEnPositivo({ baseLine: -21.5, tipoIva: 21, ivaImporte: -4.52 }), 4.52);
+  assert.equal(ayuda.cuotaIvaEnPositivo({ baseLine: 21.5, tipoIva: 21, ivaImporte: 4.51 }), undefined);
+  assert.equal(ayuda.cuotaIvaEnPositivo({ baseLine: -21.5, tipoIva: 21, ivaImporte: -4.51 }), undefined);
+  assert.equal(ayuda.cuotaIvaEnPositivo({ baseLine: 100, tipoIva: 0, ivaImporte: 0 }), undefined);
+});
+
+test('el formulario usa esa ayuda (no una copia): campo «Cuota de IVA» por línea y enlace del error del servidor', () => {
   const form = leer('../components/compras/FormFacturaGasto.tsx');
   assert.match(form, /id=\{`fg-lcuota-\$\{l\.clave\}`\}/);
   assert.match(form, /Cuota de IVA/);
-  // Se manda solo la escrita.
-  assert.match(form, /valores\[i\]\.cuotaIva !== undefined \? \{ cuotaIva: valores\[i\]\.cuotaIva \} : \{\}/);
   // El error del servidor (lineas.N.cuotaIva) lleva al campo.
   assert.match(form, /cuotaIva: 'fg-lcuota'/);
-  // Cambiar cantidad, precio, descuento o tipo vacía la cuota escrita (quedaría vieja y el servidor daría 400).
-  assert.match(form, /CAMBIA_LA_CUOTA\.some\(\(k\) => k in cambios\)/);
+  // Las tres piezas probadas arriba son las que llama el formulario, y no queda copia de su lógica.
+  assert.match(form, /\.\.\.cuotaIvaEscrita\(l, signo, parseImporte\)/);
+  assert.match(form, /conCambiosDeLinea\(l, cambios\)/);
+  assert.match(form, /cuotaIva: numeroATexto\(cuotaIvaEnPositivo\(l\)\)/);
+  assert.doesNotMatch(form, /parseImporte\(l\.cuotaIva\)/);
+  assert.doesNotMatch(form, /CAMBIA_LA_CUOTA\.some/);
+  // Se manda solo la escrita.
+  assert.match(form, /valores\[i\]\.cuotaIva !== undefined \? \{ cuotaIva: valores\[i\]\.cuotaIva \} : \{\}/);
   assert.match(form, /faltaEnCuotaIva\(/);
 });
 

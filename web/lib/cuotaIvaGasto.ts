@@ -39,6 +39,38 @@ export function cuotaIvaAlCorregir(l: { baseLine: number; tipoIva: number; ivaIm
 }
 
 /**
+ * La cuota de una línea guardada tal como se escribe en el formulario de un abono
+ * espejo: en positivo (el signo lo pone «Reduce el importe») y solo si es la del
+ * proveedor; con la calculada, el campo queda vacío.
+ */
+export function cuotaIvaEnPositivo(l: { baseLine: number; tipoIva: number; ivaImporte: number }): number | undefined {
+  return cuotaIvaAlCorregir(l) === undefined ? undefined : Math.abs(l.ivaImporte);
+}
+
+/**
+ * La cuota escrita de una línea del formulario, lista para el cálculo y para el
+ * cuerpo: con el signo de la línea (`signo` es -1 en un abono por diferencias que
+ * reduce) y solo en líneas con IVA y con algo escrito; si no, nada (el servidor
+ * calcula la suya). NaN si no se lee (se avisa al guardar); 0 sin signo menos.
+ * `leer` es parseImporte (lib/moneda.ts).
+ */
+export function cuotaIvaEscrita(l: { tipoIva: number; cuotaIva: string }, signo: number, leer: (texto: string) => number): { cuotaIva?: number } {
+  return l.tipoIva > 0 && l.cuotaIva.trim() ? { cuotaIva: signo * leer(l.cuotaIva) + 0 } : {};
+}
+
+/** Lo que cambia la cuota calculada de una línea. Al tocarlo, la cuota escrita se vacía: quedaría vieja y el servidor daría 400. */
+export const CAMBIA_LA_CUOTA_IVA = ['cantidad', 'precio', 'descuento', 'tipoIva'] as const;
+
+/**
+ * La línea del formulario con unos cambios puestos: si cambia la cantidad, el
+ * precio, el descuento o el tipo, la cuota escrita se vacía (vuelve la calculada),
+ * salvo que el propio cambio traiga otra.
+ */
+export function conCambiosDeLinea<L extends { cuotaIva: string }>(l: L, cambios: Partial<L>): L {
+  return { ...l, ...(CAMBIA_LA_CUOTA_IVA.some((k) => k in cambios) ? { cuotaIva: '' } : {}), ...cambios };
+}
+
+/**
  * Lo que le falta a la cuota escrita de una línea (null si vale): la misma regla
  * que el servidor, para avisar antes de enviar. `escrita` y `calculada`, con el
  * signo de la línea; `tipoIva`, el de la línea (para decir por qué no admite cuota).
