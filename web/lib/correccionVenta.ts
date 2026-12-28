@@ -14,7 +14,7 @@
  * centimo entre sus lineas; la retencion, linea a linea. Si no coinciden, el
  * servidor da 400 NO_CUADRA, que es quien manda.
  */
-import { repartirCentimos } from './divisas';
+import { repartirCentimos, round2 } from './divisas';
 import { parseImporte, redondear2 } from './moneda';
 import { claveTexto, euros, fechaLegible, porcentaje, type CampoId, type EstadoCampo, type IngresoExtraido, type InfoLectura, type NivelValidacion } from './lecturas';
 
@@ -116,8 +116,12 @@ export function conCuentas(e: EstadoCorreccion, cuentas: Array<string | null>): 
 /** Euros -> centimos enteros (mitad lejos de cero), como aCentimos del servidor. */
 const aCentimos = (n: number) => (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + Number.EPSILON * 100);
 const sumaCentimos = (xs: number[]) => xs.reduce((a, x) => a + aCentimos(x), 0) / 100;
-/** El redondeo de comprobarTotales del servidor: el del valor absoluto con Math.round. */
-const redondeoServidor = (n: number) => (n < 0 ? -Math.round(-n * 100) / 100 : Math.round(n * 100) / 100);
+/**
+ * El redondeo de comprobarTotales del servidor, que es el del alta de la factura (A-2): la mitad
+ * lejos de cero sobre el valor limpio del error binario (33,30 al 15 % son 4,995 y dan 5,00; con
+ * el redondeo antiguo salía 4,99 y la pantalla no coincidía con lo que el servidor graba).
+ */
+const redondeoServidor = round2;
 
 /**
  * Cuota de IVA de cada linea: la del tipo sobre la suma de sus bases,
