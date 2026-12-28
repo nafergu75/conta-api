@@ -29,3 +29,27 @@ export function puedeForzarLista(c: DatosCuentasForzar, esAdmin: boolean): boole
   if (!(c.dataJson?.bloqueos ?? []).length) return false;
   return bloqueosNoForzables(c).length === 0;
 }
+
+/** Lo que hace falta de una versión para saber si se ofrece su XBRL. */
+export interface DatosCuentasXbrl {
+  modelo?: string | null;
+  status?: string | null;
+  dataJson?: { xbrl?: string | null; xbrlNoGenerado?: string | null; cierreDeshecho?: unknown } | null;
+}
+
+/** Tiene un XBRL guardado que sigue valiendo (no es del modelo normal ni se retiró al deshacer el cierre). */
+const conXbrlVigente = (c: DatosCuentasXbrl): boolean => c.modelo !== 'NORMAL' && !!c.dataJson?.xbrl && !c.dataJson?.cierreDeshecho;
+
+/**
+ * ¿Se pinta el botón «XBRL»? D11: de un borrador no se descarga (el servidor responde 409): es
+ * el fichero que se importa en el programa del Registro. Tampoco de una versión retirada al
+ * deshacer el cierre (B8-CIE-17) ni del modelo normal.
+ */
+export function puedeDescargarXbrl(c: DatosCuentasXbrl): boolean {
+  return conXbrlVigente(c) && !!c.status && c.status !== 'DRAFT';
+}
+
+/** Borrador con su XBRL ya calculado: se enseña que se podrá descargar cuando esté lista. */
+export function xbrlPendienteDeLista(c: DatosCuentasXbrl): boolean {
+  return conXbrlVigente(c) && c.status === 'DRAFT';
+}

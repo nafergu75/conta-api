@@ -25,7 +25,7 @@ import { refrescarAniosEmpresa } from '@/lib/useAniosEmpresa';
 import { diasEntre } from '@/lib/aeatCalendar';
 import { errorTamanoSubida } from '@/lib/limiteSubida';
 import { DatosMemoria } from './DatosMemoria';
-import { TEXTO_CONFIRMAR_FORZAR, puedeForzarLista } from '@/lib/cuentasAnuales';
+import { TEXTO_CONFIRMAR_FORZAR, puedeDescargarXbrl, puedeForzarLista, xbrlPendienteDeLista } from '@/lib/cuentasAnuales';
 import { cuerpoFechasCuentas, tituloDeposito } from '@/lib/fechasCuentas';
 import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 
@@ -798,7 +798,7 @@ export default function RegistroMercantilPage() {
                             >
                               <DownloadSimple size={16} /> PDF
                             </button>
-                            {c.modelo !== 'NORMAL' && c.dataJson?.xbrl && !c.dataJson?.cierreDeshecho && (
+                            {puedeDescargarXbrl(c) && (
                               <button
                                 onClick={() => descargar(`xbrl-${c.id}`, `/annual-accounts/${c.id}/xbrl`, `cuentas-anuales-${ejercicio.label}-v${c.version}.xbrl`)}
                                 className="flex items-center gap-1 font-medium text-blue-600 hover:text-blue-700"
@@ -806,6 +806,12 @@ export default function RegistroMercantilPage() {
                               >
                                 <DownloadSimple size={16} /> XBRL
                               </button>
+                            )}
+                            {/* D11: el XBRL de un borrador no se descarga. */}
+                            {xbrlPendienteDeLista(c) && (
+                              <span className="text-slate-500" title="El fichero XBRL es el que se importa en el programa del Registro: se descarga cuando las cuentas estén listas para presentar.">
+                                XBRL: cuando estén listas
+                              </span>
                             )}
                             {c.dataJson?.xbrlNoGenerado && (
                               <span className="text-slate-500" title={c.dataJson.xbrlNoGenerado}>XBRL no disponible</span>
