@@ -81,6 +81,8 @@ const ORIGEN: Record<string, string> = {
   APERTURA: 'Apertura',
   APERTURA_AJUSTE: 'Ajuste de la apertura',
   AMORTIZACION: 'Amortización',
+  NOMINA: 'Nómina',
+  NOMINA_PAGO: 'Pago de nóminas',
   HISTORICO: 'Diario de la gestoría',
   HISTORICO_APERTURA: 'Apertura de la gestoría',
   HISTORICO_REGULARIZACION: 'Regularización de la gestoría',
