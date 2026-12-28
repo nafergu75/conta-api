@@ -435,7 +435,7 @@ export const partidasApi = {
     return apiFetch<ListaPartidas>(base(`/partidas${qs ? `?${qs}` : ''}`));
   },
   detalle: (id: string) => apiFetch<PartidaVista & { liquidaciones: Liquidacion[] }>(base(`/partidas/${id}`)),
-  liquidar: (id: string, cuerpo: { fecha?: string; importe?: number; comision?: number; cuentaBancariaId?: string; caja?: boolean; nota?: string }) =>
+  liquidar: (id: string, cuerpo: { fecha?: string; importe?: number; comision?: number; cuentaBancariaId?: string; caja?: boolean; nota?: string; claveIdempotencia?: string }) =>
     apiFetch(base(`/partidas/${id}/liquidar`), { method: 'POST', body: JSON.stringify(cuerpo) }),
   anular: (liquidacionId: string, fecha?: string) =>
     apiFetch<{ contraasiento: boolean }>(base(`/partidas/liquidaciones/${liquidacionId}/anular`), { method: 'POST', body: JSON.stringify(fecha ? { fecha } : {}) }),

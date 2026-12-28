@@ -6,6 +6,7 @@ import { MagnifyingGlass } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { hoyEspana } from '@/lib/verifactu';
+import { nuevaClaveIdempotencia } from '@/lib/claveIdempotencia';
 import {
   ANIO_GESTORIA,
   eur,
@@ -47,6 +48,9 @@ function Liquidar({ partida, cuentas, onCerrar, onHecho }: { partida: PartidaVis
   const [nota, setNota] = useState('');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // D18: una clave por apertura del diálogo. Un reintento manda la misma y el servidor devuelve
+  // el cobro o pago ya apuntado; al cerrar y abrir de nuevo el diálogo nace otra.
+  const [claveIdempotencia] = useState(nuevaClaveIdempotencia);
 
   const guardar = async () => {
     setError('');
@@ -62,6 +66,7 @@ function Liquidar({ partida, cuentas, onCerrar, onHecho }: { partida: PartidaVis
         ...(com ? { comision: com } : {}),
         ...(cuenta === 'caja' ? { caja: true } : { cuentaBancariaId: cuenta }),
         ...(nota.trim() ? { nota: nota.trim() } : {}),
+        claveIdempotencia,
       });
       onHecho(`${cobro ? 'Cobro' : 'Pago'} de ${eur.format(n)} apuntado en la factura ${partida.numeroDocumento}.`);
     } catch (e) {

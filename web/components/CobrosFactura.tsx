@@ -7,6 +7,7 @@ import { ApiError, apiFetch, campoDelError, companyPath, errorMessage } from '@/
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte, formatoTipo, parseImporte, parseTipo, redondear2, textoTipo } from '@/lib/moneda';
 import { hoyIso } from '@/lib/anios';
+import { nuevaClaveIdempotencia } from '@/lib/claveIdempotencia';
 
 /**
  * Cobros de una factura de venta o pagos de una factura de gasto: lo pendiente,
@@ -516,6 +517,9 @@ function ModalCobro({
   const [nota, setNota] = useState('');
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
+  // D18: una clave por apertura del diálogo. Un reintento (doble clic, corte de red) manda la misma y el
+  // servidor devuelve el cobro ya apuntado; al cerrar y abrir de nuevo el diálogo nace otra.
+  const [claveIdempotencia] = useState(nuevaClaveIdempotencia);
   // Solo en divisa: como se sabe lo que ha llegado al banco.
   const [modoTipo, setModoTipo] = useState<'BCE' | 'TIPO' | 'RECIBIDO'>('BCE');
   const [tipoDia, setTipoDia] = useState('');
@@ -716,6 +720,7 @@ function ModalCobro({
           ...(enDivisa ? { importeDoc: valor, ...divisa } : { importe: valor }),
           ...(medio === 'CAJA' ? { caja: true } : { cuentaBancariaId: medio }),
           nota: nota.trim() || undefined,
+          claveIdempotencia,
         }),
       });
       onHecho(r.resumen);
