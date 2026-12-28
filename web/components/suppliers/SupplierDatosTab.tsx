@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PencilSimple, Trash } from '@phosphor-icons/react';
-import { ApiError, apiFetch, campoDelError, errorMessage } from '@/lib/api';
+import { apiFetch, campoDelError, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { nombreNumeroFiscal, nombrePais, PAISES, PAISES_UE, pareceNifIvaUe } from '@/lib/fiscal';
 import { paisDelPrefijo } from '@/lib/compras';
+import { borradoConAlternativa } from '@/lib/empresaDesactivada';
 import { CampoWeb, EnlaceWeb } from '@/components/terceros/Web';
 
 interface Proveedor {
@@ -127,7 +128,8 @@ export function SupplierDatosTab({ proveedor, companyId, onUpdate }: SupplierDat
       router.push('/dashboard/proveedores');
     } catch (err) {
       setError(errorMessage(err));
-      setOfrecerDesactivar(err instanceof ApiError && err.status === 409);
+      // El 409 de una empresa desactivada no ofrece desactivarlo: tambien daria 409 (D31).
+      setOfrecerDesactivar(borradoConAlternativa(err));
     }
   };
 

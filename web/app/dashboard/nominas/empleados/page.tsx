@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MagnifyingGlass, PencilSimple, Plus, Trash, UserMinus } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { borradoConAlternativa } from '@/lib/empresaDesactivada';
 import {
   pagina,
   Alerta,
@@ -525,7 +526,8 @@ function BorrarModal({ empleado, onCerrar, onHecho, onBaja }: { empleado: Emplea
       onHecho(`${empleado.nombreCompleto} borrado.`);
     } catch (e) {
       setError(errorMessage(e));
-      setConNominas((e as { status?: number }).status === 409);
+      // El 409 de una empresa desactivada no quiere decir que tenga nóminas: darle de baja también daría 409 (D31).
+      setConNominas(borradoConAlternativa(e));
     } finally {
       setOcupado(false);
     }

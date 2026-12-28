@@ -20,7 +20,7 @@ import {
   textoTipo,
   tipoParaEditar,
 } from '@/lib/moneda';
-import { calcularFactura } from '@/lib/divisas';
+import { calcularFactura, round2 } from '@/lib/divisas';
 import { conDevengoFuera, useContextoFiscal, type AvisoFiscal } from '@/lib/fiscal';
 import { EVENTO_SESION, getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
@@ -333,7 +333,8 @@ const num = (s: string): number => {
   const n = Number(String(s).replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
 };
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+// El redondeo de los importes de la pantalla es el de la vista previa (lib/divisas.ts), el mismo que el servidor.
+const r2 = round2;
 // Hoy en España: entre las 00:00 y las 02:00 el dia UTC todavia seria ayer.
 const hoy = () => hoyEspana();
 const masDias = (fecha: string, dias: number) => {
@@ -1268,7 +1269,8 @@ function FormularioFactura() {
   };
 
   // Mismo calculo que el servidor (redondeo por linea), para que lo que se ve sea lo que se emite.
-  // Las rectificativas redondean con signo (-0,525 da -0,53), como el servidor. Con la plantilla A,
+  // Todas las facturas redondean con signo (-0,525 da -0,53), como el servidor, para que una línea y su
+  // descuento en negativo se anulen (A-1); el IEEPNR, igual. Con la plantilla A,
   // sin descuento, con el IEEPNR de cada línea dentro de su base y el IVA por tipo. Con la B, sin
   // descuento, la cantidad de la unidad del precio (los m² o las piezas) y el IVA por tipo.
   const lineasCalculo = useMemo(
@@ -1281,7 +1283,7 @@ function FormularioFactura() {
           descuentoPorcentaje: sinDescuento ? 0 : num(l.descuentoPorcentaje),
           tipoIva: l.tipoIva,
           tipoRetencion: irpf,
-          ...(kg && tipoIeepnr ? { ieepnr: calcularIeepnr(kg, tipoIeepnr, { simetrico: esRect }) } : {}),
+          ...(kg && tipoIeepnr ? { ieepnr: calcularIeepnr(kg, tipoIeepnr, { simetrico: true }) } : {}),
         };
       }),
     [lineas, irpf, envases, ceramica, sinDescuento, tipoIeepnr, esRect],

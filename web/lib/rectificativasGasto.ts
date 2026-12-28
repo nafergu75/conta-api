@@ -228,6 +228,8 @@ export interface LineaCuerpo {
   cuenta?: string;
   /** % del IVA que se deduce. Sin él, el servidor pone 100 o, en un abono, el de la factura que rectifica. */
   porcentajeDeducible?: number;
+  /** D6: cuota de IVA que pone el proveedor, con el signo de la línea. Sin ella, la calculada. */
+  cuotaIva?: number;
 }
 
 /**

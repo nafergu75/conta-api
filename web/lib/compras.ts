@@ -8,6 +8,7 @@
  */
 
 import { ApiError } from './api';
+import { cuotaIvaCalculada, ivaDeLinea } from './cuotaIvaGasto';
 
 export const TIPOS_GASTO = ['COMPRA', 'SERVICIO_PROFESIONAL', 'ALQUILER', 'SUMINISTROS'] as const;
 export type TipoGasto = (typeof TIPOS_GASTO)[number];
@@ -599,6 +600,8 @@ export interface LineaParaCalculo {
   descuentoPorcentaje?: number;
   tipoIva: number;
   tipoRetencion?: number;
+  /** D6: cuota de IVA escrita (la del proveedor), con el signo de la linea. Sin ella, la calculada. */
+  cuotaIva?: number;
 }
 
 /** Base, IVA, retencion y total de una linea. */
@@ -607,7 +610,7 @@ export function calcularLinea(l: LineaParaCalculo): { base: number; iva: number;
   const precio = Number.isFinite(l.precioUnitario) ? l.precioUnitario : 0;
   const pvp = r2(cantidad * precio);
   const base = r2(pvp - r2((pvp * (l.descuentoPorcentaje ?? 0)) / 100));
-  return { base, iva: r2((base * l.tipoIva) / 100), retencion: r2((base * (l.tipoRetencion ?? 0)) / 100) };
+  return { base, iva: ivaDeLinea(cuotaIvaCalculada(base, l.tipoIva), l.cuotaIva), retencion: r2((base * (l.tipoRetencion ?? 0)) / 100) };
 }
 
 /** Totales de la factura y el IVA por tipo. */

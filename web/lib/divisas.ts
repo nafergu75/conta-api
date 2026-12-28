@@ -18,9 +18,11 @@ export interface LineaCalculo {
 }
 
 /**
- * Opciones del cálculo: `simetrico`, solo en las rectificativas; `cuotaPorTipo`
- * (plantilla A), la cuota de cada tipo de IVA sobre la suma de sus bases,
- * repartida entre sus líneas.
+ * Opciones del cálculo: `simetrico` era el redondeo de las rectificativas y ya
+ * no cambia nada (A-1: el redondeo es el mismo en todas las facturas; se
+ * conserva porque quien llama lo sigue pasando); `cuotaPorTipo` (plantilla A),
+ * la cuota de cada tipo de IVA sobre la suma de sus bases, repartida entre sus
+ * líneas.
  */
 export interface OpcionesCalculo {
   simetrico?: boolean;
@@ -44,27 +46,30 @@ export interface Totales {
   porTipo: Array<{ tipoIva: number; base: number; cuota: number }>;
 }
 
-/** El redondeo de siempre de las facturas en su moneda (no tocar). */
-const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100;
 const cent = (n: number): number => Math.round(n * 100);
 const sinCeroNegativo = (n: number): number => (n === 0 ? 0 : n);
+/**
+ * Redondeo al céntimo de las facturas de venta en su moneda, el mismo que el
+ * servidor (src/domain/importesFactura.ts): si se cambia uno, se cambia el otro.
+ * Una sola regla, la mitad lejos de cero, sobre el valor ya limpio del error
+ * binario: 21,50 al 21 % son 4,515 y dan 4,52 (D2), y en negativo el signo por
+ * el redondeo del valor absoluto (-4,515 da -4,52 y -0,525 da -0,53). Así una
+ * línea y su descuento en negativo por el mismo importe se anulan siempre
+ * (A-1: con la mitad hacia arriba en negativo, 100,00 + 21,50 - 21,50 daba
+ * 21,01 de IVA), en facturas normales y en rectificativas.
+ */
+export const round2 = (n: number): number => sinCeroNegativo((Math.sign(n) * Math.round(Number((Math.abs(n) * 100).toPrecision(15)))) / 100);
 const sumar = (valores: number[]): number => sinCeroNegativo(valores.reduce((a, v) => a + cent(v), 0) / 100);
 
 /**
- * Redondeo de las rectificativas: el signo por el redondeo del valor absoluto
- * (-0,525 da -0,53, como 0,525 da 0,53), para que una rectificativa en negativo
- * y su original sumen cero. Las facturas en positivo no cambian.
- */
-const round2Simetrico = (n: number): number => sinCeroNegativo(Math.sign(n) * round2(Math.abs(n)));
-
-/**
  * Cuota de IVA de una base (cuotaPorTipo) en enteros, como el servidor:
- * céntimos de la base por el tipo en centésimas, al céntimo con la mitad hacia
- * arriba (con `simetrico`, el negativo como su valor absoluto).
+ * céntimos de la base por el tipo en centésimas, al céntimo con la mitad lejos
+ * de cero (el negativo como su valor absoluto). El tercer parámetro
+ * (`simetrico`) ya no cambia nada (A-1).
  */
-export function cuotaDeBase(base: number, tipo: number, simetrico = false): number {
+export function cuotaDeBase(base: number, tipo: number, _simetrico = true): number {
   const producto = cent(base) * Math.round(tipo * 100);
-  const r = simetrico && producto < 0 ? -Math.floor((-producto + 5000) / 10000) : Math.floor((producto + 5000) / 10000);
+  const r = Math.sign(producto) * Math.floor((Math.abs(producto) + 5000) / 10000);
   return sinCeroNegativo(r / 100);
 }
 
@@ -72,10 +77,10 @@ export function cuotaDeBase(base: number, tipo: number, simetrico = false): numb
  * Lado documento, como el servidor: por línea; con `cuotaPorTipo` (plantilla
  * A), la cuota de cada tipo sobre la suma de sus bases, repartida entre sus
  * líneas. El IEEPNR de la línea (plantilla A) va dentro de su base.
- * `simetrico`: solo en rectificativas.
+ * Todos los pasos redondean con round2; `simetrico` ya no cambia nada (A-1).
  */
-export function lineasDoc(lineas: LineaCalculo[], { simetrico = false, cuotaPorTipo = false }: OpcionesCalculo = {}): Importes[] {
-  const r = simetrico ? round2Simetrico : round2;
+export function lineasDoc(lineas: LineaCalculo[], { cuotaPorTipo = false }: OpcionesCalculo = {}): Importes[] {
+  const r = round2;
   const out = lineas.map((l) => {
     const pvp = r(l.cantidad * l.precioUnitario);
     const descuentoImporte = r((pvp * l.descuentoPorcentaje) / 100);
@@ -92,7 +97,7 @@ export function lineasDoc(lineas: LineaCalculo[], { simetrico = false, cuotaPorT
   });
   if (cuotaPorTipo) {
     for (const [t, idx] of Array.from(agrupar(lineas.map((l) => l.tipoIva)))) {
-      const objetivo = cuotaDeBase(sumar(idx.map((i) => out[i].baseLine)), t, simetrico);
+      const objetivo = cuotaDeBase(sumar(idx.map((i) => out[i].baseLine)), t);
       const cuotas = repartirCentimos(objetivo, idx.map((i) => (out[i].baseLine * t) / 100));
       idx.forEach((i, k) => (out[i].ivaImporte = cuotas[k]));
     }
@@ -172,8 +177,8 @@ export function totales(lineas: LineaCalculo[], importes: Importes[]): Totales {
 
 /**
  * Totales en la moneda de la factura y, si hay tipo y la moneda no es la de la
- * contabilidad, su contravalor (null si aun no hay tipo). `simetrico`: el
- * redondeo de las rectificativas; `cuotaPorTipo`: el IVA de la plantilla A (lineasDoc).
+ * contabilidad, su contravalor (null si aun no hay tipo). `simetrico`: ya no
+ * cambia nada; `cuotaPorTipo`: el IVA de la plantilla A (lineasDoc).
  */
 export function calcularFactura(
   lineas: LineaCalculo[],

@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { EnvelopeSimple, MagnifyingGlass, MapPin, Phone, Plus, Trash, X } from '@phosphor-icons/react';
-import { ApiError, apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
+import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { nombreNumeroFiscal, nombrePais, PAISES, PAISES_UE, pareceNifIvaUe } from '@/lib/fiscal';
 import { paisDelPrefijo } from '@/lib/compras';
+import { borradoConAlternativa } from '@/lib/empresaDesactivada';
 import { mensajeSinAcceso, PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
 import { useAvisoPlanAnterior } from '@/components/contabilidad/AvisoPlanAnterior';
 import { CampoWeb, EnlaceWeb } from '@/components/terceros/Web';
@@ -109,7 +110,8 @@ export default function ProveedoresPage() {
       cargar(1);
     } catch (e) {
       // 409: tiene facturas. Se ofrece desactivarlo para que no salga al registrar gastos.
-      setAviso({ texto: errorMessage(e), desactivar: e instanceof ApiError && e.status === 409 ? p : undefined });
+      // El 409 de una empresa desactivada no: desactivarlo tambien daria 409 (D31).
+      setAviso({ texto: errorMessage(e), desactivar: borradoConAlternativa(e) ? p : undefined });
     }
   };
 
