@@ -56,11 +56,13 @@ export function puedeForzarLista(c: DatosCuentasForzar, esAdmin: boolean): boole
 export interface DatosCuentasXbrl {
   modelo?: string | null;
   status?: string | null;
-  dataJson?: { xbrl?: string | null; xbrlNoGenerado?: string | null; cierreDeshecho?: unknown } | null;
+  /** `tieneXbrl`: de un borrador el listado no trae el XML (`xbrl`), solo si lo tiene guardado (G5-R3). */
+  dataJson?: { xbrl?: string | null; tieneXbrl?: boolean; xbrlNoGenerado?: string | null; cierreDeshecho?: unknown } | null;
 }
 
 /** Tiene un XBRL guardado que sigue valiendo (no es del modelo normal ni se retiró al deshacer el cierre). */
-const conXbrlVigente = (c: DatosCuentasXbrl): boolean => c.modelo !== 'NORMAL' && !!c.dataJson?.xbrl && !c.dataJson?.cierreDeshecho;
+const conXbrlVigente = (c: DatosCuentasXbrl): boolean =>
+  c.modelo !== 'NORMAL' && (!!c.dataJson?.xbrl || !!c.dataJson?.tieneXbrl) && !c.dataJson?.cierreDeshecho;
 
 /**
  * ¿Se pinta el botón «XBRL»? D11: de un borrador no se descarga (el servidor responde 409): es

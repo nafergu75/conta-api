@@ -74,6 +74,14 @@ test('D11: a un borrador con XBRL guardado la pantalla le dice cuándo se podrá
   assert.match(pagina, /XBRL: cuando estén listas/);
 });
 
+test('G5-R3: el listado ya no trae el XML de un borrador, solo si lo tiene (tieneXbrl)', () => {
+  const borrador = { modelo: 'PYMES', status: 'DRAFT', dataJson: { xbrl: null, tieneXbrl: true } };
+  assert.equal(cuentas.xbrlPendienteDeLista(borrador), true);
+  assert.equal(sePinta(borrador), false);
+  assert.equal(cuentas.xbrlPendienteDeLista({ ...borrador, dataJson: { xbrl: null, tieneXbrl: false } }), false);
+  assert.equal(cuentas.xbrlPendienteDeLista({ ...borrador, dataJson: { xbrl: null, tieneXbrl: true, cierreDeshecho: true } }), false);
+});
+
 test('B8-CIE-17-R1: sin XBRL, sin dataJson o en modelo NORMAL sigue sin boton', () => {
   assert.equal(sePinta({ modelo: 'ABREVIADO', status: 'READY', dataJson: { xbrl: null } }), false);
   assert.equal(sePinta({ modelo: 'ABREVIADO', status: 'READY', dataJson: null }), false);

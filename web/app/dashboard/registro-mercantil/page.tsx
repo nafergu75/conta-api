@@ -130,6 +130,8 @@ interface Cuentas {
     avisos?: string[];
     avisosXbrl?: string[];
     xbrl?: string | null;
+    /** De un borrador no llega el XML, solo si lo tiene guardado (G5-R3). */
+    tieneXbrl?: boolean;
     xbrlNoGenerado?: string | null;
     /** Version retirada al deshacer el cierre: el backend ya no sirve su XBRL. */
     cierreDeshecho?: unknown;
