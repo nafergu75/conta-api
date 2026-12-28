@@ -55,6 +55,19 @@ test('la comprobación del formulario es la del servidor: 2 céntimos, sin cero 
   assert.ok(faltaEnCuotaIva(NaN, 4.51));
 });
 
+test('C-D6-3: con tipo de IVA mayor que 0 y cuota calculada 0,00 €, el aviso no dice que la línea no lleva IVA', () => {
+  // 0,02 € al 21 % (o un descuento del 100 %): la calculada redondea a 0,00 y no admite cuota escrita.
+  const aviso = faltaEnCuotaIva(0.01, cuotaIvaCalculada(0.02, 21), 21);
+  assert.doesNotMatch(aviso, /no lleva IVA/);
+  assert.match(aviso, /La cuota de IVA calculada de esta línea es 0,00 €/);
+  assert.match(aviso, /no admite una cuota escrita/);
+  assert.equal(faltaEnCuotaIva(0, 0, 21), null);
+  // Al 0 % (o sin decir el tipo) se conserva el aviso de siempre.
+  assert.match(faltaEnCuotaIva(0.01, 0, 0), /no lleva IVA/);
+  // El formulario pasa el tipo de la línea.
+  assert.match(leer('../components/compras/FormFacturaGasto.tsx'), /faltaEnCuotaIva\(signo \* escrita, cuotaCalculada\(i\), lineas\[i\]\.tipoIva\)/);
+});
+
 test('el cálculo de totales del formulario (lib/compras.ts) usa la cuota escrita de la línea', () => {
   const compras = leer('../lib/compras.ts');
   assert.match(compras, /export interface LineaParaCalculo \{[^}]*cuotaIva\?: number;/s);

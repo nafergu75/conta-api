@@ -41,13 +41,17 @@ export function cuotaIvaAlCorregir(l: { baseLine: number; tipoIva: number; ivaIm
 /**
  * Lo que le falta a la cuota escrita de una línea (null si vale): la misma regla
  * que el servidor, para avisar antes de enviar. `escrita` y `calculada`, con el
- * signo de la línea.
+ * signo de la línea; `tipoIva`, el de la línea (para decir por qué no admite cuota).
  */
-export function faltaEnCuotaIva(escrita: number, calculada: number): string | null {
+export function faltaEnCuotaIva(escrita: number, calculada: number, tipoIva = 0): string | null {
   if (!Number.isFinite(escrita)) return 'Revisa la cuota de IVA: no se entiende el importe.';
   const e = centimos(escrita);
   const c = centimos(calculada);
-  if (c === 0) return e === 0 ? null : 'Esta línea no lleva IVA: deja la cuota de IVA vacía.';
+  if (c === 0) {
+    if (e === 0) return null;
+    // C-D6-3: con tipo mayor que 0 la línea sí lleva IVA; es su cuota la que redondea a 0 (base mínima o descuento del 100 %).
+    return tipoIva > 0 ? `La cuota de IVA calculada de esta línea es ${euros(0)}: por eso no admite una cuota escrita. Deja la cuota de IVA vacía.` : 'Esta línea no lleva IVA: deja la cuota de IVA vacía.';
+  }
   if (Math.abs(e - c) > MARGEN_CUOTA_IVA_CENT) {
     return `La cuota de IVA (${euros(escrita)}) no cuadra con la calculada (${euros(calculada)}): se admite una diferencia de ${MARGEN_CUOTA_IVA_CENT} céntimos como mucho. Revisa la factura o deja la cuota vacía.`;
   }

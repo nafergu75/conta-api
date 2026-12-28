@@ -881,7 +881,7 @@ export default function FormFacturaGasto({
       if (!Number.isFinite(valores[i].precioUnitario)) return falta(`Revisa el precio de la línea ${i + 1}.`, `lineas.${i}.precioUnitario`);
       // D6: la cuota escrita, con la misma regla que el servidor (2 céntimos sobre la calculada).
       const escrita = valores[i].cuotaIva;
-      const faltaCuota = escrita === undefined ? null : faltaEnCuotaIva(signo * escrita, cuotaCalculada(i));
+      const faltaCuota = escrita === undefined ? null : faltaEnCuotaIva(signo * escrita, cuotaCalculada(i), lineas[i].tipoIva);
       if (faltaCuota) return falta(`Línea ${i + 1}: ${faltaCuota}`, `lineas.${i}.cuotaIva`);
     }
     if (rect && sustitucion) {
