@@ -53,6 +53,20 @@ test('la confirmación va con el id de la factura parecida concreta', () => {
   assert.deepEqual(lib.confirmacionRepetida(null, 'f3'), {});
 });
 
+test('G1-02: el «He revisado» del panel va con el id de la parecida que se enseñó', () => {
+  const aviso = [{ nivel: 'revisar', mensaje: 'x' }];
+  assert.deepEqual(lib.repetidaVistaAlLeer(G3, aviso, true), { repetidaVista: 'f3' });
+  // Sin marcar, sin parecida, o marcado por otro motivo (el panel no avisaba de ella): no se confirma nada.
+  assert.deepEqual(lib.repetidaVistaAlLeer(G3, aviso, false), {});
+  assert.deepEqual(lib.repetidaVistaAlLeer(null, aviso, true), {});
+  assert.deepEqual(lib.repetidaVistaAlLeer(undefined, undefined, true), {});
+  assert.deepEqual(lib.repetidaVistaAlLeer(G3, [{ nivel: 'revisar', mensaje: 'El QR no se lee.' }], true), {});
+  assert.deepEqual(lib.repetidaVistaAlLeer({ ...G3, mensaje: undefined }, aviso, true), {});
+  // La página lo manda con lo demás de la lectura; lo marcado después en el formulario manda sobre ello.
+  const pagina = readFileSync(path.join(raiz, 'app/dashboard/compras/lector-gastos/page.tsx'), 'utf-8');
+  assert.match(pagina, /revisado: revisadoEnviado,[\s\S]{0,200}\.\.\.repetidaVistaAlLeer\(leido\.posibleRepetida, infoPanel\.generales, revisado\),/);
+});
+
 test('el formulario enseña la parecida con su casilla y manda la confirmación al registrar', () => {
   const form = readFileSync(path.join(raiz, 'components/compras/FormFacturaGasto.tsx'), 'utf-8');
   assert.match(form, /repetidaPorConfirmar\(err\)/);

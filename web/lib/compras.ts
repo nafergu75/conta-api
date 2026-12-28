@@ -506,6 +506,14 @@ export function confirmacionRepetida(repetida: PosibleRepetidaGasto | null, vist
   return repetida && vistaId === repetida.facturaId ? { repetidaVista: repetida.facturaId } : {};
 }
 
+/**
+ * G1-02: el «He revisado» del panel, con el id de la parecida que se enseñó al leer. Solo si el panel
+ * avisaba de ella: marcado por otro motivo no la confirma, y el servidor preguntará al registrar.
+ */
+export function repetidaVistaAlLeer(repetida: PosibleRepetidaGasto | null | undefined, avisos: Array<{ mensaje: string }> | undefined, revisado: boolean): { repetidaVista?: string } {
+  return revisado && repetida && (avisos ?? []).some((a) => a.mensaje === repetida.mensaje) ? { repetidaVista: repetida.facturaId } : {};
+}
+
 /** POST /gastos-extractor/extraer-ia */
 export interface GastoExtraido {
   numeroFactura: string | null;

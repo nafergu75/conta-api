@@ -22,7 +22,7 @@ import {
 } from '@/lib/lecturas';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import FormFacturaGasto, { type FormInicial } from '@/components/compras/FormFacturaGasto';
-import { fechaCorta, type GastoRegistrado } from '@/lib/compras';
+import { fechaCorta, repetidaVistaAlLeer, type GastoRegistrado } from '@/lib/compras';
 import { textoBloqueoDuplicada, textoDuplicada, textoPosibleRepetida } from '@/lib/facturaRepetida';
 import {
   centimos,
@@ -747,6 +747,8 @@ export default function LectorGastosPage() {
                   confianza: leido.confianza,
                   lecturaId: info.lecturaId,
                   revisado: revisadoEnviado,
+                  // Lo revisado vale para la factura parecida que se enseña aquí, no para otra que se grabe después.
+                  ...repetidaVistaAlLeer(leido.posibleRepetida, infoPanel.generales, revisado),
                   // Leida como rectificativa y registrada como factura normal: lo ha dicho la persona.
                   ...(leidaRect && !abono ? { noEsRectificativa: true } : {}),
                 }}
