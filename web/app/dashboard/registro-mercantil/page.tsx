@@ -25,7 +25,16 @@ import { refrescarAniosEmpresa } from '@/lib/useAniosEmpresa';
 import { diasEntre } from '@/lib/aeatCalendar';
 import { errorTamanoSubida } from '@/lib/limiteSubida';
 import { DatosMemoria } from './DatosMemoria';
-import { TEXTO_CONFIRMAR_FORZAR, puedeForzarLista } from '@/lib/cuentasAnuales';
+import {
+  MOTIVO_FORZAR_MAX,
+  TEXTO_CONFIRMAR_FORZAR,
+  cuerpoForzarLista,
+  faltaMotivoForzar,
+  memoriaIncompleta,
+  puedeDescargarXbrl,
+  puedeForzarLista,
+  xbrlPendienteDeLista,
+} from '@/lib/cuentasAnuales';
 import { cuerpoFechasCuentas, tituloDeposito } from '@/lib/fechasCuentas';
 import { useFocoAlAbrir } from '@/lib/useFocoAlAbrir';
 
@@ -121,6 +130,8 @@ interface Cuentas {
     avisos?: string[];
     avisosXbrl?: string[];
     xbrl?: string | null;
+    /** De un borrador no llega el XML, solo si lo tiene guardado (G5-R3). */
+    tieneXbrl?: boolean;
     xbrlNoGenerado?: string | null;
     /** Version retirada al deshacer el cierre: el backend ya no sirve su XBRL. */
     cierreDeshecho?: unknown;
@@ -798,7 +809,7 @@ export default function RegistroMercantilPage() {
                             >
                               <DownloadSimple size={16} /> PDF
                             </button>
-                            {c.modelo !== 'NORMAL' && c.dataJson?.xbrl && !c.dataJson?.cierreDeshecho && (
+                            {puedeDescargarXbrl(c) && (
                               <button
                                 onClick={() => descargar(`xbrl-${c.id}`, `/annual-accounts/${c.id}/xbrl`, `cuentas-anuales-${ejercicio.label}-v${c.version}.xbrl`)}
                                 className="flex items-center gap-1 font-medium text-blue-600 hover:text-blue-700"
@@ -806,6 +817,12 @@ export default function RegistroMercantilPage() {
                               >
                                 <DownloadSimple size={16} /> XBRL
                               </button>
+                            )}
+                            {/* D11: el XBRL de un borrador no se descarga. */}
+                            {xbrlPendienteDeLista(c) && (
+                              <span className="text-slate-500" title="El fichero XBRL es el que se importa en el programa del Registro: se descarga cuando las cuentas estén listas para presentar.">
+                                XBRL: cuando estén listas
+                              </span>
                             )}
                             {c.dataJson?.xbrlNoGenerado && (
                               <span className="text-slate-500" title={c.dataJson.xbrlNoGenerado}>XBRL no disponible</span>
@@ -889,6 +906,7 @@ function DialogoRegistro({
   const [archivo, setArchivo] = useState<File | null>(null);
   const [falta, setFalta] = useState('');
   const [asumo, setAsumo] = useState(false);
+  const [motivo, setMotivo] = useState('');
 
   const titulo = {
     presentarCuentas: 'Anotar presentación de las cuentas',
@@ -917,9 +935,11 @@ function DialogoRegistro({
         'Resolución anotada.',
       );
     } else if (dialogo.tipo === 'forzarLista') {
+      const sinMotivo = faltaMotivoForzar(dialogo.cuentas, motivo);
+      if (sinMotivo) return setFalta(sinMotivo);
       if (!asumo) return setFalta('Marca la casilla para confirmar que asumes la revisión de la memoria.');
       onEnviar(
-        () => apiFetch(`/annual-accounts/${dialogo.cuentas.id}/forzar-lista`, { method: 'POST', body: JSON.stringify({ confirmo: true }) }),
+        () => apiFetch(`/annual-accounts/${dialogo.cuentas.id}/forzar-lista`, { method: 'POST', body: JSON.stringify(cuerpoForzarLista(motivo)) }),
         `Versión v${dialogo.cuentas.version} marcada como lista para presentar.`,
       );
     } else if (dialogo.tipo === 'presentarExpediente') {
@@ -1005,6 +1025,23 @@ function DialogoRegistro({
                     <li key={i}>{b}</li>
                   ))}
                 </ul>
+              </div>
+            )}
+            {memoriaIncompleta(dialogo.cuentas) && (
+              <div>
+                <label htmlFor="d-motivo" className="block font-medium text-slate-700">Por qué das por buena la memoria así</label>
+                <textarea
+                  id="d-motivo"
+                  rows={3}
+                  maxLength={MOTIVO_FORZAR_MAX}
+                  value={motivo}
+                  onChange={(e) => setMotivo(e.target.value)}
+                  aria-describedby="d-motivo-ayuda"
+                  className={campo}
+                />
+                <p id="d-motivo-ayuda" className="mt-1 text-xs text-slate-500">
+                  Entre 10 y 500 caracteres. Por ejemplo: «La sociedad no tiene trabajadores, ese dato no aplica».
+                </p>
               </div>
             )}
             <label className="flex items-start gap-3 rounded-lg border border-slate-200 p-3">

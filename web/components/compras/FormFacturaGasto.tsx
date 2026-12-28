@@ -15,6 +15,7 @@ import { conCambiosDeLinea, cuotaIvaEnPositivo, cuotaIvaEscrita, faltaEnCuotaIva
 import { avisoProveedorExtranjero, rotuloIvaIntra, TIPOS_IVA_INTRA } from '@/lib/ivaIntraGasto';
 import {
   calcularTotales,
+  confirmacionRepetida,
   conflictoGasto,
   type ConflictoGasto,
   CUENTAS_GASTO_HABITUALES,
@@ -24,6 +25,7 @@ import {
   type GastoRegistrado,
   paisDelPrefijo,
   type PosibleRepetidaGasto,
+  repetidaPorConfirmar,
   sumarDias,
   textoPeriodoModelo,
   TIPO_GASTO_INFO,
@@ -755,6 +757,16 @@ export default function FormFacturaGasto({
     };
   }, [rutaRepetida]);
 
+  // D5. Lector: al registrar, el servidor vuelve a mirar si hay una parecida ya grabada (pudo aparecer
+  // después de leer, o por corregir aquí la fecha o el importe) y no la guarda sin confirmarla. La
+  // casilla vale para esa factura concreta; si cambia el proveedor, la fecha o el total, deja de valer.
+  const [repetidaAlGuardar, setRepetidaAlGuardar] = useState<PosibleRepetidaGasto | null>(null);
+  const [repetidaVistaId, setRepetidaVistaId] = useState<string | null>(null);
+  useEffect(() => {
+    setRepetidaAlGuardar(null);
+    setRepetidaVistaId(null);
+  }, [proveedorIdActual, fechaEmision, totales.total]);
+
   /** Envia el cuerpo (alta, corrección o lector) y trata los errores del servidor. */
   const enviarCuerpo = async (cuerpo: Record<string, unknown>) => {
     setGuardando(true);
@@ -764,7 +776,7 @@ export default function FormFacturaGasto({
       if (modo === 'lector') {
         // El lector no da de alta al proveedor (eso se hace antes, desde su aviso): aquí no hay aviso del plan anterior.
         const r = await conIvaFuera((ex) =>
-          apiFetch<GastoRegistrado>(companyPath('/gastos-extractor/confirmar'), { method: 'POST', body: JSON.stringify({ ...cuerpo, ...ex }) }),
+          apiFetch<GastoRegistrado>(companyPath('/gastos-extractor/confirmar'), { method: 'POST', body: JSON.stringify({ ...cuerpo, ...confirmacionRepetida(repetidaAlGuardar, repetidaVistaId), ...ex }) }),
         );
         if (r) onGuardado(r.r);
       } else if (modo === 'editar' && facturaId) {
@@ -784,7 +796,9 @@ export default function FormFacturaGasto({
       const c = conflictoGasto(err);
       // Con rectificar_303 no hay nada que corregir: se lleva la vista al aviso y a su botón, no a un campo.
       const campo = c?.rectificar303 ? undefined : normalizarCampo(campoDelError(err));
-      setError(errorMessage(err));
+      const parecida = modo === 'lector' ? repetidaPorConfirmar(err) : null;
+      if (parecida) setRepetidaAlGuardar(parecida);
+      setError(parecida ? 'No se ha registrado: puede que esta factura ya esté grabada. Compruébalo en el aviso de abajo y, si es otra, márcalo y vuelve a registrarla.' : errorMessage(err));
       setCampoError(campo);
       setConflicto(c);
       // Campos plegados: se despliegan para poder marcarlos.
@@ -1761,6 +1775,26 @@ export default function FormFacturaGasto({
         </div>
       )}
 
+      {repetidaAlGuardar && (
+        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <p>
+            {textoPosibleRepetida(repetidaAlGuardar)}{' '}
+            <Link href={`/dashboard/compras/${encodeURIComponent(repetidaAlGuardar.facturaId)}`} target="_blank" className="font-semibold underline">
+              Ver la factura
+            </Link>
+          </p>
+          <label className="flex cursor-pointer items-start gap-2 font-medium">
+            <input
+              id="fg-repetida-vista"
+              type="checkbox"
+              checked={repetidaVistaId === repetidaAlGuardar.facturaId}
+              onChange={(e) => setRepetidaVistaId(e.target.checked ? repetidaAlGuardar.facturaId : null)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
+            />
+            <span>He revisado: es otra factura</span>
+          </label>
+        </div>
+      )}
       {posibleRepetida && (
         <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           {textoPosibleRepetida(posibleRepetida)}{' '}

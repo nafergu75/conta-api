@@ -39,6 +39,7 @@ interface DetalleAsiento {
   lineas?: JournalEntryLine[];
   data?: JournalEntry;
   permitidoAprobar?: boolean;
+  validaciones?: { errores?: string[] };
   esManual?: boolean;
   permitidoEditar?: boolean;
   permitidoAnular?: boolean;
@@ -106,6 +107,8 @@ export default function AsientoDetailPage() {
   // Abono que reduce el IVA de un 303 ya presentado: se aprueba si se confirma.
   const [rectificar303, setRectificar303] = useState<Rectificar303 | null>(null);
   const [permisos, setPermisos] = useState({ editar: false, anular: false });
+  // Motivos del servidor cuando un borrador no se puede aprobar (amortización sin cálculo en vigor, D13).
+  const [noAprobable, setNoAprobable] = useState<string[] | null>(null);
   const [anuladoPor, setAnuladoPor] = useState<{ id: string; numeroAsiento: string } | null>(null);
   const [avisos, setAvisos] = useState<string[]>([]);
   // Enlace al contraasiento tras anular desde esta pantalla.
@@ -121,6 +124,7 @@ export default function AsientoDetailPage() {
       setAsiento(a);
       setLineas(r.lineas ?? a.lineas ?? []);
       setPermisos({ editar: r.permitidoEditar === true, anular: r.permitidoAnular === true });
+      setNoAprobable(r.permitidoAprobar === false ? (r.validaciones?.errores ?? []) : null);
       setAnuladoPor(r.anuladoPor ?? null);
       setError('');
       setNoExiste(false);
@@ -241,7 +245,7 @@ export default function AsientoDetailPage() {
         : null;
   const esAnulado = asiento.invoiceType === 'MANUAL_ANULADO';
   const esContraasiento = asiento.invoiceType === 'MANUAL_ANULACION' && !!asiento.invoiceId;
-  const aprobable = asiento.estado === 'DRAFT' || asiento.estado === 'PENDING_REVIEW';
+  const enBorrador = asiento.estado === 'DRAFT' || asiento.estado === 'PENDING_REVIEW';
 
   return (
     <div className="p-4 pb-24 md:p-6 max-w-5xl mx-auto">
@@ -428,7 +432,15 @@ export default function AsientoDetailPage() {
       </div>
 
       {/* Acciones */}
-      {aprobable && (
+      {enBorrador && noAprobable && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 space-y-3 text-sm text-amber-900">
+          <p>Asiento en borrador: no cuenta en la contabilidad.</p>
+          {noAprobable.map((m) => (
+            <p key={m}>{m}</p>
+          ))}
+        </div>
+      )}
+      {enBorrador && !noAprobable && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 space-y-3">
           <p className="text-sm text-amber-900">
             {asiento.origen === 'FACTURA_GASTO'

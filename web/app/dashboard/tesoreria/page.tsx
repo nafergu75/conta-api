@@ -7,6 +7,7 @@ import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { mensajeSinAcceso, PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
 import { Bank, ArrowDown, CheckCircle, Clock } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/dashboard/components/Tooltip';
+import { formatoImporte } from '@/lib/moneda';
 
 export default function TesoreríaPage() {
   const [resumen, setResumen] = useState<any>(null);
@@ -33,11 +34,6 @@ export default function TesoreríaPage() {
 
     fetchResumen();
   }, []);
-
-  const eur = new Intl.NumberFormat('es-ES', {
-    style: 'currency',
-    currency: 'EUR', useGrouping: true,
-  });
 
   if (loading) {
     return (
@@ -101,7 +97,8 @@ export default function TesoreríaPage() {
             </div>
           </div>
           <p className="text-2xl font-bold text-slate-900">
-            {eur.format(resumen?.saldoTotal || 0)}
+            {/* En la moneda de la contabilidad de la empresa, que viene en el resumen. */}
+            {formatoImporte(resumen?.saldoTotal || 0, resumen?.moneda ?? 'EUR')}
           </p>
         </div>
 

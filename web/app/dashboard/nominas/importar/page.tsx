@@ -536,7 +536,7 @@ function Importar() {
                 Trabajador · Apellidos · NIF/DNI · Nº afiliación SS · Mes · Tipo (ordinaria, extra, atrasos...) · Ejercicio devengo (atrasos de otro año) · Total devengado o bruto · Retribución en
                 especie · Ingreso a cuenta · Dietas · Indemnización · SS trabajador · IRPF · % IRPF · Embargos · Anticipos · Otras deducciones · Líquido a percibir · SS empresa · Coste total.
               </p>
-              <p>Hacen falta como mínimo el NIF, el bruto y el líquido. Las filas de totales se saltan y los trabajadores nuevos se dan de alta por su NIF.</p>
+              <p>Hacen falta como mínimo el NIF, el bruto, la SS del trabajador, el IRPF, el líquido y la SS de la empresa (con un 0 si no hay importe). Las filas de totales se saltan y los trabajadores nuevos se dan de alta por su NIF.</p>
             </div>
           )}
         </div>

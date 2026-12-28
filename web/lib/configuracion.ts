@@ -28,6 +28,8 @@ export function useUsuarioSesion(): { user: SessionUser | null; listo: boolean }
 /** Permisos de lectura y de edicion de cada bloque (los mismos que pide el servidor). */
 export const PERMISOS_CONFIGURACION = {
   ejercicios: { ver: ['contabilidad:read'], editar: ['contabilidad:write'] },
+  // D14: el cuadre de bancos previo al cierre lo lee quien lleva la contabilidad, pero solo lo cambia el administrador de la empresa.
+  cuadreBancos: { ver: ['contabilidad:read'], editar: ['admin:empresa'] },
   series: { ver: ['ventas:read', 'contabilidad:read'], editar: ['ventas:write'] },
   facturacion: { ver: ['ventas:read', 'contabilidad:read'], editar: ['ventas:write'] },
   impuestos: { ver: ['impuestos:read'], editar: ['impuestos:write'] },

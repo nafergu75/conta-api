@@ -55,6 +55,8 @@ export default function EjerciciosPage() {
   const { user, listo } = useConfiguracion();
   const ver = puedeVer(user, 'ejercicios');
   const editar = puedeEditar(user, 'ejercicios');
+  // D14: el interruptor del cuadre de bancos es solo del administrador de la empresa.
+  const cuadreEditable = puedeEditar(user, 'cuadreBancos');
   const reabrirPermitido = puedeVer(user, 'reabrir');
 
   const [ejercicios, setEjercicios] = useState<EjercicioConfig[] | null>(null);
@@ -466,21 +468,31 @@ export default function EjerciciosPage() {
               <h2 id="cuadre" className="font-semibold text-slate-900">
                 Antes de cerrar un ejercicio
               </h2>
-              <label className="mt-3 flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={exigirCuadre}
-                  disabled={!editar || ocupado === 'cuadre'}
-                  onChange={(e) => cambiarCuadre(e.target.checked)}
-                  className="mt-1 h-4 w-4 accent-emerald-600"
-                />
-                <span className="text-sm font-medium text-slate-900">
-                  Exigir que cuadren los bancos
-                  <span className="font-normal block text-slate-600">
-                    El cierre no se deja hacer si el saldo de alguna cuenta bancaria no coincide con su cuenta 572 de la contabilidad.
+              {cuadreEditable ? (
+                <label className="mt-3 flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={exigirCuadre}
+                    disabled={ocupado === 'cuadre'}
+                    onChange={(e) => cambiarCuadre(e.target.checked)}
+                    className="mt-1 h-4 w-4 accent-emerald-600"
+                  />
+                  <span className="text-sm font-medium text-slate-900">
+                    Exigir que cuadren los bancos
+                    <span className="font-normal block text-slate-600">
+                      El cierre no se deja hacer si el saldo de alguna cuenta bancaria no coincide con su cuenta 572 de la contabilidad.
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+              ) : (
+                <p className="mt-3 text-sm text-slate-700">
+                  <span className="font-medium text-slate-900">
+                    {exigirCuadre ? 'Para cerrar se exige que cuadren los bancos.' : 'Para cerrar no se exige que cuadren los bancos.'}
+                  </span>{' '}
+                  {exigirCuadre && 'El cierre no se deja hacer si el saldo de alguna cuenta bancaria no coincide con su cuenta 572 de la contabilidad. '}
+                  Lo cambia el administrador de la empresa.
+                </p>
+              )}
             </section>
           )}
         </>

@@ -13,5 +13,5 @@ test('B8-CIE-19: el texto de confirmacion avisa de que el PDF sigue mostrando lo
 test('B8-CIE-19: se conserva lo que ya decia', () => {
   assert.match(TEXTO_CONFIRMAR_FORZAR, /no comprueba que la memoria esté completa/);
   assert.match(TEXTO_CONFIRMAR_FORZAR, /asumes que es correcta/);
-  assert.match(TEXTO_CONFIRMAR_FORZAR, /Quedará anotado quién lo ha hecho y cuándo\.$/);
+  assert.match(TEXTO_CONFIRMAR_FORZAR, /Quedará anotado quién lo ha hecho, cuándo y por qué\.$/);
 });
