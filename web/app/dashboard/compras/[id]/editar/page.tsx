@@ -9,6 +9,7 @@ import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { esTipoGasto, type GastoDetalle } from '@/lib/compras';
 import { cuotaDuaAlCorregir } from '@/lib/duaGasto';
+import { cuotaIvaAlCorregir } from '@/lib/cuotaIvaGasto';
 import { estadoDesdeFicha, guardarAvisosGasto } from '@/lib/rectificativasGasto';
 
 /**
@@ -35,6 +36,9 @@ function inicialDe(g: GastoDetalle): FormInicial {
       descripcion: l.descripcion,
       cantidad: l.cantidad,
       precioUnitario: signo * l.precioUnitario,
+      // D6: la cuota que escribió el usuario (la que no es base × tipo) se conserva, como el precio, en positivo
+      // en un abono. Hay que reenviarla: el servidor rehace las líneas. Un DUA lleva la suya aparte.
+      cuotaIva: g.importacionDua || cuotaIvaAlCorregir(l) === undefined ? undefined : signo * l.ivaImporte,
       descuentoPorcentaje: l.descuentoPorcentaje,
       tipoIva: l.tipoIva,
       tipoRetencion: l.tipoRetencion,
