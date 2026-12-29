@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, FunnelSimple, Info, X } from '@phosphor-icons/react';
 import { getToken, getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { apiFetch, companyPath } from '@/lib/api';
+import { todasLasPaginas } from '@/lib/paginas';
 import { mensajeSinAcceso, PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
 import { CATEGORIES, STATUSES } from '@/lib/movimientos';
 
@@ -68,29 +69,38 @@ export default function MovimientosPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
+  /** Número de la última carga: una anterior que acabe más tarde no pisa el filtro elegido después. */
+  const carga = useRef(0);
+
   const loadData = useCallback(async () => {
     const token = getToken();
     if (!token) {
       router.replace('/login');
       return;
     }
+    const esta = ++carga.current;
     setLoading(true);
+    setError(null);
     try {
-      const params = new URLSearchParams({ limit: '100' });
+      const params = new URLSearchParams();
       if (type) params.set('type', type);
       if (category) params.set('category', category);
 
       // apiFetch: un 401 lleva al login y la contraseña provisional, a cambiarla.
-      const d = await apiFetch<Movement[]>(companyPath(`/movements?${params}`));
-      setMovements(Array.isArray(d) ? d : []);
-      setError(null);
+      // Todos: los totales, las fechas y el estado se calculan aquí.
+      const todos = await todasLasPaginas<Movement>((consulta) => apiFetch(companyPath(`/movements${consulta}&${params}`)));
+      if (esta !== carga.current) return;
+      setMovements(todos);
       setSinAcceso(null);
     } catch (e) {
+      if (esta !== carga.current) return;
+      // Los del filtro anterior no son los de este: se quitan.
+      setMovements([]);
       const sinPermiso = mensajeSinAcceso(e);
       if (sinPermiso) setSinAcceso(sinPermiso);
       else setError(e instanceof Error ? e.message : 'Error desconocido');
     } finally {
-      setLoading(false);
+      if (esta === carga.current) setLoading(false);
     }
   }, [router, type, category]);
 
@@ -291,24 +301,26 @@ export default function MovimientosPage() {
           </div>
         )}
 
+        {!error && (
+        <>
         {/* Totales del filtro */}
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="rounded-xl bg-white border border-slate-200 p-4">
             <p className="text-sm text-slate-500 mb-1">Ingresos filtrados</p>
             <p className="text-xl font-semibold font-mono text-emerald-700">
-              {eur(totals.income)}
+              {loading ? '…' : eur(totals.income)}
             </p>
           </div>
           <div className="rounded-xl bg-white border border-slate-200 p-4">
             <p className="text-sm text-slate-500 mb-1">Gastos filtrados</p>
             <p className="text-xl font-semibold font-mono text-rose-600">
-              {eur(totals.expense)}
+              {loading ? '…' : eur(totals.expense)}
             </p>
           </div>
           <div className="rounded-xl bg-white border border-emerald-300 p-4">
             <p className="text-sm text-slate-500 mb-1">Neto</p>
             <p className="text-xl font-semibold font-mono text-slate-900">
-              {eur(totals.net)}
+              {loading ? '…' : eur(totals.net)}
             </p>
           </div>
         </section>
@@ -402,6 +414,8 @@ export default function MovimientosPage() {
             </div>
           )}
         </section>
+        </>
+        )}
       </main>
     </div>
   );
