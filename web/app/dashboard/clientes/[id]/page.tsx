@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { getToken } from '@/lib/auth';
-import { ApiError, apiFetch, companyPath } from '@/lib/api';
+import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { POR_SALTO, todasLasPaginas } from '@/lib/paginas';
 import { anioEspana, nombreTrimestre, rangoFechas } from '@/lib/anios';
 import { anioOTodosDeUrl, anioParaUrl, ponerEnUrl, trimestreDeUrl } from '@/lib/urlEstado';
 import { useAniosEmpresa } from '@/lib/useAniosEmpresa';
@@ -65,6 +66,8 @@ export default function ClienteDetailPage() {
     return t ? (`q${t}` as 'q1' | 'q2' | 'q3' | 'q4') : 'year';
   });
   const [cargandoFacturas, setCargandoFacturas] = useState(false);
+  /** No se han podido leer sus facturas: se dice, porque los totales saldrían a cero. */
+  const [errorFacturas, setErrorFacturas] = useState('');
   const aniosEmpresa = useAniosEmpresa();
 
   useEffect(() => {
@@ -97,7 +100,7 @@ export default function ClienteDetailPage() {
   // Facturas del cliente en el año y trimestre elegidos (de la empresa activa).
   useEffect(() => {
     let vivo = true;
-    const q = new URLSearchParams({ customerId: clienteId, take: '500' });
+    const q = new URLSearchParams({ customerId: clienteId });
     if (selectedYear !== null) {
       const t = selectedPeriod === 'year' ? null : Number(selectedPeriod.slice(1));
       const { desde, hasta } = rangoFechas(selectedYear, t);
@@ -105,12 +108,13 @@ export default function ClienteDetailPage() {
       q.set('hasta', hasta);
     }
     setCargandoFacturas(true);
-    apiFetch<{ items: FacturaApi[]; total?: number }>(companyPath(`/income-invoices?${q.toString()}`))
-      .catch(() => ({ items: [] as FacturaApi[] }))
-      .then((f) => {
+    setErrorFacturas('');
+    // Todas: los totales de la ficha se suman aquí.
+    todasLasPaginas<FacturaApi>((consulta) => apiFetch(companyPath(`/income-invoices${consulta}&${q}`)), POR_SALTO)
+      .then((items) => {
         if (!vivo) return;
         setFacturas(
-          (f.items ?? [])
+          items
             .filter((x) => x.estadoDocumento !== 'BORRADOR')
             .map((x) => ({
               id: x.id,
@@ -123,6 +127,11 @@ export default function ClienteDetailPage() {
             })),
         );
       })
+      .catch((e) => {
+        if (!vivo) return;
+        setFacturas([]);
+        setErrorFacturas(errorMessage(e));
+      })
       .finally(() => vivo && setCargandoFacturas(false));
     return () => {
       vivo = false;
@@ -131,6 +140,8 @@ export default function ClienteDetailPage() {
 
   const formatCurrency = (n: number) =>
     n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true });
+  // Los totales, cuando ya están todas las facturas del periodo elegido.
+  const totalONada = (texto: string) => (cargandoFacturas ? '…' : texto);
   // AAAA-MM-DD -> DD/MM/AAAA, sin Date (no cambia con la hora del navegador).
   const formatDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
@@ -236,17 +247,23 @@ export default function ClienteDetailPage() {
           </div>
         </div>
 
+        {errorFacturas ? (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 text-rose-700 p-4">
+            No se han podido cargar las facturas de este cliente: {errorFacturas}
+          </div>
+        ) : (
+        <>
         {/* Resumen de Cobros */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           <div className="bg-white border border-slate-200 rounded-xl p-6">
             <div className="grid grid-cols-2 gap-4 mb-6">
               <div>
                 <p className="text-sm text-slate-600 mb-1">Total Facturado</p>
-                <p className="text-2xl font-bold text-slate-900">{formatCurrency(totalFacturado)}</p>
+                <p className="text-2xl font-bold text-slate-900">{totalONada(formatCurrency(totalFacturado))}</p>
               </div>
               <div>
                 <p className="text-sm text-slate-600 mb-1">Total Cobrado</p>
-                <p className="text-2xl font-bold text-emerald-600">{formatCurrency(totalCobrado)}</p>
+                <p className="text-2xl font-bold text-emerald-600">{totalONada(formatCurrency(totalCobrado))}</p>
               </div>
             </div>
           </div>
@@ -264,11 +281,11 @@ export default function ClienteDetailPage() {
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <p className="text-emerald-600 font-semibold">Cobrado</p>
-                <p className="text-slate-900">{Math.round(porcentajeCobrado)}%</p>
+                <p className="text-slate-900">{totalONada(`${Math.round(porcentajeCobrado)}%`)}</p>
               </div>
               <div>
                 <p className="text-amber-600 font-semibold">Pendiente</p>
-                <p className="text-slate-900">{formatCurrency(totalPendiente)}</p>
+                <p className="text-slate-900">{totalONada(formatCurrency(totalPendiente))}</p>
               </div>
             </div>
           </div>
@@ -351,10 +368,12 @@ export default function ClienteDetailPage() {
             </table>
           </div>
           <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 text-sm text-slate-600">
-            {facturas.length === 1 ? '1 factura' : `${facturas.length} facturas`}
-            {selectedYear !== null ? ` en ${selectedPeriod === 'year' ? selectedYear : `el ${selectedPeriod.slice(1)}T de ${selectedYear}`}` : ''}
+            {cargandoFacturas ? 'Cargando…' : facturas.length === 1 ? '1 factura' : `${facturas.length} facturas`}
+            {!cargandoFacturas && selectedYear !== null ? ` en ${selectedPeriod === 'year' ? selectedYear : `el ${selectedPeriod.slice(1)}T de ${selectedYear}`}` : ''}
           </div>
         </div>
+        </>
+        )}
       </main>
     </div>
   );

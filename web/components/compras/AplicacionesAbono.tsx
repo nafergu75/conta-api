@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowsLeftRight, X } from '@phosphor-icons/react';
 import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
 import { formatoImporte, parseImporte } from '@/lib/moneda';
+import { POR_PAGINA, todasLasPaginas } from '@/lib/paginas';
 import { type CompensacionGasto, fechaCorta, type GastoDetalle, hoyIso, type ListadoGastos } from '@/lib/compras';
 
 /**
@@ -158,6 +159,8 @@ function ModalAplicar({ gasto, onCerrar, onHecho }: { gasto: GastoDetalle; onCer
   const fmt = (n: number) => formatoImporte(n, gasto.monedaCuenta);
   const aFavor = gasto.aFavor ?? 0;
   const [facturas, setFacturas] = useState<ListadoGastos['items'] | null>(null);
+  /** No se han podido leer sus facturas: no es lo mismo que no tener ninguna. */
+  const [sinLeer, setSinLeer] = useState(false);
   const [destino, setDestino] = useState<string>(''); // id de la factura o 'FUERA'
   const [numeroFuera, setNumeroFuera] = useState('');
   const [fechaFuera, setFechaFuera] = useState('');
@@ -174,18 +177,22 @@ function ModalAplicar({ gasto, onCerrar, onHecho }: { gasto: GastoDetalle; onCer
   // Facturas del mismo proveedor con algo pendiente de pago.
   useEffect(() => {
     let vivo = true;
-    apiFetch<ListadoGastos>(companyPath(`/expense-invoices?supplierId=${encodeURIComponent(gasto.supplier.id)}&tipo=facturas&pago=por_pagar&limit=100`))
-      .then((r) => {
+    todasLasPaginas<ListadoGastos['items'][number]>(
+      (consulta) => apiFetch(companyPath(`/expense-invoices${consulta}&supplierId=${encodeURIComponent(gasto.supplier.id)}&tipo=facturas&pago=por_pagar`)),
+      POR_PAGINA,
+    )
+      .then((todas) => {
         if (!vivo) return;
-        const ls = r.items.filter((f) => f.id !== gasto.id && f.estado !== 'DRAFT' && f.estado !== 'ANULADA' && f.importePendiente > 0);
+        const ls = todas.filter((f) => f.id !== gasto.id && f.estado !== 'DRAFT' && f.estado !== 'ANULADA' && f.importePendiente > 0);
         setFacturas(ls);
         setDestino(ls[0]?.id ?? 'FUERA');
       })
       .catch((e) => {
         if (!vivo) return;
         setFacturas([]);
-        setDestino('FUERA');
-        setError(errorMessage(e));
+        setSinLeer(true);
+        setDestino('');
+        setError(`No se han podido leer las facturas pendientes de este proveedor: ${errorMessage(e)}`);
       });
     return () => {
       vivo = false;
@@ -207,6 +214,7 @@ function ModalAplicar({ gasto, onCerrar, onHecho }: { gasto: GastoDetalle; onCer
     e.preventDefault();
     setError('');
     setCampo(undefined);
+    if (!destino) return setError('Elige a qué factura se aplica.');
     const valor = parseImporte(importeMostrado);
     if (!(valor > 0)) {
       setCampo('importe');
@@ -267,7 +275,9 @@ function ModalAplicar({ gasto, onCerrar, onHecho }: { gasto: GastoDetalle; onCer
             <p className="text-sm text-slate-500">Buscando sus facturas pendientes…</p>
           ) : (
             <>
-              {facturas.length === 0 && <p className="text-sm text-slate-500">Este proveedor no tiene otras facturas pendientes de pago en la app.</p>}
+              {facturas.length === 0 && !sinLeer && <p className="text-sm text-slate-500">Este proveedor no tiene otras facturas pendientes de pago en la app.</p>}
+              {/* Con muchas, la lista se desplaza sola: «de fuera de la app», el importe y la fecha siguen a mano. */}
+              <div className="max-h-72 space-y-2 overflow-y-auto">
               {facturas.map((f) => (
                 <label key={f.id} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${destino === f.id ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50'}`}>
                   <input type="radio" name="aplicar-destino" checked={destino === f.id} onChange={() => { setDestino(f.id); setImporte(null); }} className="mt-0.5 accent-emerald-600" />
@@ -279,6 +289,7 @@ function ModalAplicar({ gasto, onCerrar, onHecho }: { gasto: GastoDetalle; onCer
                   </span>
                 </label>
               ))}
+              </div>
               <label className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${destino === 'FUERA' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50'}`}>
                 <input type="radio" name="aplicar-destino" checked={destino === 'FUERA'} onChange={() => { setDestino('FUERA'); setImporte(null); }} className="mt-0.5 accent-emerald-600" />
                 <span className="font-medium text-slate-900">

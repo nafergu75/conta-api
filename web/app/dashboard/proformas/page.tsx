@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Plus, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
+import { POR_SALTO, todasLasPaginas } from '@/lib/paginas';
 import { formatoImporte } from '@/lib/moneda';
 
 /**
@@ -59,8 +60,8 @@ export default function ProformasPage() {
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await apiFetch<{ items: Proforma[] }>(companyPath('/income-invoices?estadoDocumento=PROFORMA&take=500'));
-      setProformas(r.items ?? []);
+      // Todas: el buscador y los estados filtran aquí.
+      setProformas(await todasLasPaginas<Proforma>((consulta) => apiFetch(companyPath(`/income-invoices${consulta}&estadoDocumento=PROFORMA`)), POR_SALTO));
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
@@ -151,6 +152,7 @@ export default function ProformasPage() {
 
         {error && <div className="rounded-xl border border-rose-200 bg-rose-50 text-rose-700 p-4 text-sm">{error}</div>}
 
+        {!error && (
         <section className="rounded-xl bg-white border border-slate-200 overflow-hidden">
           <div className="flex items-center justify-between px-6 pt-5 pb-3">
             <h2 className="text-base font-semibold text-slate-900">Resultados</h2>
@@ -227,6 +229,7 @@ export default function ProformasPage() {
             </div>
           )}
         </section>
+        )}
       </main>
     </div>
   );

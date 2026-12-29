@@ -103,6 +103,91 @@ test('siempre termina: total que no cuadra, total que cambia sin parar o respues
   assert.deepEqual(await todasLasPaginas(async () => [{ id: 'a' }]), [{ id: 'a' }]);
 });
 
+test('cada listado, con sus parámetros y su tope: facturas (500), gastos (100) y sin total (200)', async () => {
+  const m = await import('../lib/paginas.ts');
+  assert.ok(m.POR_SALTO && m.POR_PAGINA, 'faltan las formas de pedir facturas y gastos');
+  const casos = [
+    [m.POR_SALTO, 1200, ['?take=500&skip=0', '?take=500&skip=500', '?take=500&skip=1000']],
+    [m.POR_PAGINA, 230, ['?limit=100&page=1', '?limit=100&page=2', '?limit=100&page=3']],
+  ];
+  for (const [forma, n, esperadas] of casos) {
+    const todas = filas(n);
+    const pedidas = [];
+    const r = await m.todasLasPaginas(async (c) => {
+      pedidas.push(c);
+      const p = new URLSearchParams(c);
+      const tope = Number(p.get('take') ?? p.get('limit'));
+      const desde = p.has('skip') ? Number(p.get('skip')) : (Number(p.get('page')) - 1) * tope;
+      return { items: todas.slice(desde, desde + tope), total: n };
+    }, forma);
+    assert.deepEqual(ids(r), ids(todas));
+    assert.deepEqual(pedidas, esperadas);
+  }
+});
+
+test('un listado sin total (una lista a secas) se pide hasta que viene una página corta', async () => {
+  const todasLasPaginas = await cargar();
+  for (const [n, peticiones] of [[0, 1], [199, 1], [200, 2], [450, 3]]) {
+    const todas = filas(n);
+    let pedidas = 0;
+    const r = await todasLasPaginas(async (c) => {
+      pedidas++;
+      const desde = Number(new URLSearchParams(c).get('offset'));
+      return todas.slice(desde, desde + 200);
+    });
+    assert.deepEqual(ids(r), ids(todas), `${n} filas`);
+    assert.equal(pedidas, peticiones, `${n} filas`);
+  }
+  // Un servidor que no pagina y lo da todo de una vez: no se queda pidiendo.
+  let veces = 0;
+  assert.equal((await todasLasPaginas(async () => (veces++, filas(700)))).length, 700);
+  assert.ok(veces <= 2, `pedido ${veces} veces`);
+});
+
+test('ficha del cliente, proformas, abonos y movimientos antiguos piden la lista entera', () => {
+  const ficha = leer('../app/dashboard/clientes/[id]/page.tsx');
+  assert.match(ficha, /todasLasPaginas<FacturaApi>\(\(consulta\) => apiFetch\(companyPath\(`\/income-invoices\$\{consulta\}&\$\{q\}`\)\), POR_SALTO\)/);
+  assert.match(
+    leer('../app/dashboard/proformas/page.tsx'),
+    /todasLasPaginas<Proforma>\(\(consulta\) => apiFetch\(companyPath\(`\/income-invoices\$\{consulta\}&estadoDocumento=PROFORMA`\)\), POR_SALTO\)/,
+  );
+  const abono = leer('../components/compras/AplicacionesAbono.tsx');
+  assert.match(abono, /`\/expense-invoices\$\{consulta\}&supplierId=\$\{encodeURIComponent\(gasto\.supplier\.id\)\}&tipo=facturas&pago=por_pagar`/);
+  assert.match(abono, /POR_PAGINA,/);
+  assert.match(leer('../app/dashboard/movimientos/antiguos/page.tsx'), /todasLasPaginas<Movement>\(\(consulta\) => apiFetch\(companyPath\(`\/movements\$\{consulta\}&\$\{params\}`\)\)\)/);
+  for (const ruta of ['app/dashboard/clientes/[id]/page.tsx', 'app/dashboard/proformas/page.tsx', 'components/compras/AplicacionesAbono.tsx', 'app/dashboard/movimientos/antiguos/page.tsx']) {
+    assert.doesNotMatch(leer(`../${ruta}`), /take=500|take: '500'|limit=100|limit: '100'/, ruta);
+  }
+});
+
+test('si no se cargan las facturas del cliente, la ficha lo dice en vez de enseñar cero euros', () => {
+  const ficha = leer('../app/dashboard/clientes/[id]/page.tsx');
+  assert.doesNotMatch(ficha, /\.catch\(\(\) => \(\{ items: \[\]/);
+  assert.match(ficha, /setErrorFacturas\(errorMessage\(e\)\)/);
+  assert.match(ficha, /\{errorFacturas \? \(/);
+});
+
+test('si una lista no se carga, la pantalla no dice que está vacía ni enseña la de antes', () => {
+  const ficha = leer('../app/dashboard/clientes/[id]/page.tsx');
+  assert.match(ficha, /setCargandoFacturas\(true\);\n    setErrorFacturas\(''\);/);
+  const antiguos = leer('../app/dashboard/movimientos/antiguos/page.tsx');
+  assert.match(antiguos, /setLoading\(true\);\n    setError\(null\);/);
+  assert.match(antiguos, /setMovements\(\[\]\);/);
+  assert.match(antiguos, /\{!error && \(/);
+  assert.match(antiguos, /\{loading \? '…' : eur\(totals\.net\)\}/);
+  assert.match(leer('../app/dashboard/proformas/page.tsx'), /\{!error && \(/);
+  const abono = leer('../components/compras/AplicacionesAbono.tsx');
+  assert.match(abono, /setSinLeer\(true\);\n        setDestino\(''\);/);
+  assert.match(abono, /facturas\.length === 0 && !sinLeer/);
+  assert.match(abono, /if \(!destino\) return setError\('Elige a qué factura se aplica\.'\);/);
+});
+
+test('en movimientos antiguos, una carga lenta no pisa la del filtro elegido después', () => {
+  const fuente = leer('../app/dashboard/movimientos/antiguos/page.tsx');
+  assert.match(fuente, /const esta = \+\+carga\.current;/);
+  assert.match(fuente, /if \(esta !== carga\.current\) return;/);
+});
+
 test('clientes y productos se piden enteros en cada pantalla que los necesita', () => {
   for (const ruta of ['clientes', 'facturas', 'facturas/nueva']) {
     const fuente = leer(`../app/dashboard/${ruta}/page.tsx`);
