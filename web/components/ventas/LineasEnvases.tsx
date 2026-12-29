@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { Trash } from '@phosphor-icons/react';
+import OpcionesProducto from '@/components/ventas/OpcionesProducto';
 import { simboloMoneda } from '@/lib/moneda';
 import { formatoCantidad, leerCantidad, paraEditar, propuestaKg, propuestaUds } from '@/lib/plantillasFactura';
 
@@ -183,14 +184,7 @@ export default function LineasEnvases({
                       value={l.productoServicioId}
                       onChange={(e) => onElegirProducto(l.clave, e.target.value)}
                     >
-                      <option value="">Libre</option>
-                      {productos
-                        .filter((x) => !x.bloqueado || x.id === l.productoServicioId)
-                        .map((x) => (
-                          <option key={x.id} value={x.id}>
-                            {x.referencia} — {x.descripcion}
-                          </option>
-                        ))}
+                      <OpcionesProducto productos={productos} elegido={l.productoServicioId} />
                     </select>
                     {datosProducto.length > 0 && <p className="mt-1 text-xs text-slate-500">{datosProducto.join(' · ')}</p>}
                   </div>

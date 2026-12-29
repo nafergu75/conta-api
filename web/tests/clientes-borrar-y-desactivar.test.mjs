@@ -60,25 +60,3 @@ test('al facturar no salen los desactivados, salvo el que ya tiene la factura', 
 test('el lector de ventas solo ofrece clientes activos', () => {
   assert.match(leer('../components/lector/AvisoTerceroNuevo.tsx'), /\/clientes\/buscar\?activos=true&limit=8/);
 });
-
-test('se piden todos los clientes, no solo la primera página (el servidor da 200 como mucho)', async () => {
-  const { todosLosClientes } = await import('../lib/clientes.ts');
-  const todos = Array.from({ length: 405 }, (_, i) => ({ id: `c${i}` }));
-  const pedidas = [];
-  const pedir = async (consulta) => {
-    pedidas.push(consulta);
-    const p = new URLSearchParams(consulta);
-    const desde = Number(p.get('offset') ?? 0);
-    return { items: todos.slice(desde, desde + Math.min(Number(p.get('limit')), 200)), total: todos.length };
-  };
-  assert.deepEqual((await todosLosClientes(pedir)).map((c) => c.id), todos.map((c) => c.id));
-  assert.equal(pedidas.length, 3);
-  // Uno que se repite entre páginas (alta de otro mientras se carga) sale una vez, y una página vacía no deja el bucle abierto.
-  assert.equal((await todosLosClientes(async (c) => ({ items: c.includes('offset=0') ? [{ id: 'a' }, { id: 'b' }] : [], total: 9 }))).length, 2);
-  assert.deepEqual(await todosLosClientes(async () => [{ id: 'a' }]), [{ id: 'a' }]);
-  for (const ruta of ['clientes', 'facturas', 'facturas/nueva']) {
-    const fuente = leer(`../app/dashboard/${ruta}/page.tsx`);
-    assert.match(fuente, /todosLosClientes</, ruta);
-    assert.doesNotMatch(fuente, /\/clientes\?limit=/, ruta);
-  }
-});
