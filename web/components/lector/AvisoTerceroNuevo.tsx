@@ -875,8 +875,8 @@ function DialogoBuscar({
     const espera = setTimeout(async () => {
       setBuscando(true);
       try {
-        // Proveedores: solo los activos (los mismos que ofrece el formulario).
-        const ruta = tipo === 'proveedor' ? `/proveedores/buscar?activos=true&limit=8&q=${encodeURIComponent(q.trim())}` : `/clientes/buscar?limit=8&q=${encodeURIComponent(q.trim())}`;
+        // Solo los activos (los mismos que ofrece el formulario).
+        const ruta = tipo === 'proveedor' ? `/proveedores/buscar?activos=true&limit=8&q=${encodeURIComponent(q.trim())}` : `/clientes/buscar?activos=true&limit=8&q=${encodeURIComponent(q.trim())}`;
         const r = await apiFetch<Encontrado[]>(companyPath(ruta));
         if (n === peticion.current) {
           setResultados(Array.isArray(r) ? r : []);

@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, MagnifyingGlass, X, Trash } from '@phosphor-icons/react';
 import { getToken, getUser, tieneAlgunPermiso } from '@/lib/auth';
-import { apiFetch, campoDelError, companyPath } from '@/lib/api';
+import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
+import { borradoConAlternativa } from '@/lib/empresaDesactivada';
 import { mensajeSinAcceso, PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
 import { nombreNumeroFiscal, nombrePais, PAISES, PAISES_UE, pareceNifIvaUe } from '@/lib/fiscal';
 import { useAvisoPlanAnterior } from '@/components/contabilidad/AvisoPlanAnterior';
@@ -25,6 +26,7 @@ interface Cliente {
   monedaPreferida?: string | null;
   /** Subcuenta contable propia (430 + numero). */
   subcuenta430?: string | null;
+  activo?: boolean;
 }
 
 export default function ClientesPage() {
@@ -34,7 +36,8 @@ export default function ClientesPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
-  // Dar de alta pide ventas:write en el servidor: a quien solo consulta no se le ofrece el botón.
+  const [aviso, setAviso] = useState<{ texto: string; desactivar?: Cliente } | null>(null);
+  // Dar de alta y borrar piden ventas:write en el servidor: a quien solo consulta no se le ofrecen.
   const [puedeCrear, setPuedeCrear] = useState(false);
   useEffect(() => {
     setPuedeCrear(tieneAlgunPermiso(getUser(), ['ventas:write']));
@@ -75,6 +78,30 @@ export default function ClientesPage() {
   useEffect(() => {
     loadClientes();
   }, [loadClientes]);
+
+  const borrar = async (c: Cliente) => {
+    if (!confirm(`¿Borrar el cliente ${c.nombreFiscal}? No se puede deshacer.`)) return;
+    setAviso(null);
+    try {
+      await apiFetch(companyPath(`/clientes/${encodeURIComponent(c.id)}`), { method: 'DELETE' });
+      setAviso({ texto: `Cliente ${c.nombreFiscal} borrado.` });
+      loadClientes();
+    } catch (e) {
+      // 409: tiene facturas o movimientos. Se ofrece desactivarlo para que no salga al facturar.
+      // El 409 de una empresa desactivada no: desactivarlo tambien daria 409 (D31).
+      setAviso({ texto: errorMessage(e), desactivar: borradoConAlternativa(e) && c.activo !== false ? c : undefined });
+    }
+  };
+
+  const desactivar = async (c: Cliente) => {
+    try {
+      await apiFetch(companyPath(`/clientes/${encodeURIComponent(c.id)}`), { method: 'PUT', body: JSON.stringify({ activo: false }) });
+      setAviso({ texto: `${c.nombreFiscal} queda inactivo: ya no sale al facturar. Se vuelve a activar en su ficha.` });
+      loadClientes();
+    } catch (e) {
+      setAviso({ texto: errorMessage(e) });
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -133,6 +160,20 @@ export default function ClientesPage() {
             )}
           </div>
         </section>
+
+        {aviso && (
+          <div role="status" className={`flex flex-wrap items-center gap-3 rounded-xl border p-4 text-sm ${aviso.desactivar ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-slate-200 bg-white text-slate-700'}`}>
+            <span className="min-w-0 flex-1">{aviso.texto}</span>
+            {aviso.desactivar && (
+              <button type="button" onClick={() => desactivar(aviso.desactivar!)} className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700">
+                Desactivar
+              </button>
+            )}
+            <button type="button" onClick={() => setAviso(null)} aria-label="Cerrar aviso" className="text-slate-500">
+              <X size={16} />
+            </button>
+          </div>
+        )}
 
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 text-rose-700 p-4 text-sm">
@@ -193,13 +234,19 @@ export default function ClientesPage() {
                         Subcuenta <span className="font-mono">{cliente.subcuenta430}</span>
                       </p>
                     )}
+                    {cliente.activo === false && <span className="mt-1 inline-block rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Inactivo</span>}
                   </div>
-                  <button
-                    className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors shrink-0"
-                    aria-label="Eliminar cliente"
-                  >
-                    <Trash size={16} />
-                  </button>
+                  {puedeCrear && (
+                    <button
+                      type="button"
+                      onClick={() => borrar(cliente)}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors shrink-0"
+                      aria-label={`Borrar el cliente ${cliente.nombreFiscal}`}
+                      title="Borrar"
+                    >
+                      <Trash size={16} />
+                    </button>
+                  )}
                 </div>
 
                 <div className="space-y-2 text-sm">

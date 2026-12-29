@@ -30,6 +30,7 @@ export interface DatosFiscales {
   /** Con https:// delante (el servidor se lo pone). */
   web?: string;
   monedaPreferida?: string | null;
+  activo?: boolean;
 }
 
 const campo =
@@ -48,6 +49,7 @@ const datosDe = (cliente: DatosFiscales) => ({
   telefono: cliente.telefono ?? '',
   web: cliente.web ?? '',
   monedaPreferida: cliente.monedaPreferida ?? '',
+  activo: cliente.activo !== false,
 });
 
 export function DatosFiscalesCliente({ cliente, onGuardado }: { cliente: DatosFiscales; onGuardado: (c: DatosFiscales) => void }) {
@@ -57,7 +59,7 @@ export function DatosFiscalesCliente({ cliente, onGuardado }: { cliente: DatosFi
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string; campo?: string } | null>(null);
   const ue = d.pais !== 'ES' && PAISES_UE.has(d.pais);
-  const s = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setD((x) => ({ ...x, [k]: e.target.value }));
+  const s = (k: Exclude<keyof typeof d, 'activo'>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setD((x) => ({ ...x, [k]: e.target.value }));
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,6 +140,7 @@ export function DatosFiscalesCliente({ cliente, onGuardado }: { cliente: DatosFi
             </button>
           )}
         </div>
+        {cliente.activo === false && <p className="mt-3 text-sm text-slate-600">Cliente inactivo: no sale al facturar.</p>}
         {mensaje && (
           <p className={`mt-3 flex items-center gap-2 text-sm ${mensaje.ok ? 'text-green-700' : 'text-red-700'}`}>
             {mensaje.ok ? <CheckCircle size={16} /> : <WarningCircle size={16} />} {mensaje.texto}
@@ -215,6 +218,10 @@ export function DatosFiscalesCliente({ cliente, onGuardado }: { cliente: DatosFi
           <CampoWeb id="cli-web" value={d.web} onChange={s('web')} error={mensaje && !mensaje.ok && mensaje.campo === 'web' ? mensaje.texto : null} claseEtiqueta={etq} claseCampo={campo} />
         </div>
       </div>
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" checked={d.activo} onChange={(e) => setD((x) => ({ ...x, activo: e.target.checked }))} className="h-4 w-4 accent-emerald-600" />
+        Activo (sale al facturar)
+      </label>
       {/* El de la web sale junto a su casilla. */}
       {mensaje && !mensaje.ok && mensaje.campo !== 'web' && (
         <p role="alert" className="text-sm text-red-700">

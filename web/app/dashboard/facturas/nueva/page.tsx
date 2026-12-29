@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowCounterClockwise, ArrowLeft, Plus, Trash, WarningCircle } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/dashboard/components/Tooltip';
 import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
+import { clientesParaFacturar } from '@/lib/clientes';
 import {
   DESVIACION_AVISO,
   desviacion,
@@ -142,6 +143,7 @@ interface Cliente {
   nifCif: string;
   pais?: string;
   monedaPreferida?: string | null;
+  activo?: boolean;
 }
 
 /** Lo que se usa de GET /ajustes-facturacion (Configuracion > Facturacion). */
@@ -673,6 +675,7 @@ function FormularioFactura() {
   const sinCuota = !espanola || (regla ? !regla.llevaCuota : false);
   const sinRetencion = !espanola || (regla ? !regla.admiteRetencion : false);
   const clienteElegido = clientes.find((c) => c.id === clienteId);
+  const seleccionables = clientesParaFacturar(clientes, clienteId);
   // F5-07: la app no factura el recargo de equivalencia; aviso (no bloquea) si el cliente podría estar en él.
   const avisoSinRecargo = avisarSinRecargo({ espanola, esRect, cliente: clienteElegido });
 
@@ -2235,16 +2238,16 @@ function FormularioFactura() {
               <label className={etiqueta} htmlFor="cliente">Cliente</label>
               <select id="cliente" className={campo} value={clienteId} onChange={(e) => setClienteId(e.target.value)} {...marca('customer', 'customer.id', 'clienteId')}>
                 <option value="">Elige un cliente…</option>
-                {clientes.map((c) => (
+                {seleccionables.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombreFiscal} — {c.nifCif}
                     {c.pais && c.pais !== 'ES' ? ` (${c.pais})` : ''}
                   </option>
                 ))}
               </select>
-              {clientes.length === 0 && (
+              {seleccionables.length === 0 && (
                 <p className="mt-1 text-xs text-slate-500">
-                  No hay clientes. <Link href="/dashboard/clientes" className="text-blue-700 underline">Da de alta uno</Link> antes de facturar.
+                  No hay clientes activos. <Link href="/dashboard/clientes" className="text-blue-700 underline">Da de alta uno</Link> antes de facturar.
                 </p>
               )}
               {avisoSinRecargo && (
