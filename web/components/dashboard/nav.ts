@@ -319,7 +319,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: 'Extractos',
         slug: 'tesoreria/extractos',
-        description: 'Importación de extractos bancarios (CSV, OFX).',
+        description: 'Importación de extractos bancarios (Excel o CSV).',
         implemented: true,
         endpoints: [
           'POST /companies/:id/treasury/bank-accounts/:accountId/statements',

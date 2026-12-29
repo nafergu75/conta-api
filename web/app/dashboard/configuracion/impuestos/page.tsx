@@ -442,7 +442,7 @@ export default function ImpuestosPage() {
             <p className="text-sm text-slate-600">
               ¿Algún modelo ya presentado fuera de la app sigue saliendo como pendiente? Márcalo en{' '}
               <Link href="/dashboard/fiscal/estado" className="font-medium text-blue-700 underline">
-                Fiscal &gt; Estado fiscal
+                Fiscalidad &gt; Estado Fiscal
               </Link>
               , uno a uno o todo un año.
             </p>

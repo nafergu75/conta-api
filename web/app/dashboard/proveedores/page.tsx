@@ -111,7 +111,7 @@ export default function ProveedoresPage() {
     } catch (e) {
       // 409: tiene facturas. Se ofrece desactivarlo para que no salga al registrar gastos.
       // El 409 de una empresa desactivada no: desactivarlo tambien daria 409 (D31).
-      setAviso({ texto: errorMessage(e), desactivar: borradoConAlternativa(e) ? p : undefined });
+      setAviso({ texto: errorMessage(e), desactivar: borradoConAlternativa(e) && p.activo !== false ? p : undefined });
     }
   };
 

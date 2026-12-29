@@ -47,7 +47,7 @@ test('el listado de proveedores solo ofrece «desactivar» si el 409 no es de em
   const fuente = leer('../app/dashboard/proveedores/page.tsx');
   const borrar = trozo(fuente, 'const borrar = async', 'const desactivar = async');
   assert.doesNotMatch(borrar, /status === 409/, 'cualquier 409 ofrecía desactivar el proveedor');
-  assert.match(borrar, /desactivar: borradoConAlternativa\(e\) \? p : undefined/);
+  assert.match(borrar, /desactivar: borradoConAlternativa\(e\) && p\.activo !== false \? p : undefined/);
   assert.match(fuente, /import \{ borradoConAlternativa \} from '@\/lib\/empresaDesactivada';/);
 });
 

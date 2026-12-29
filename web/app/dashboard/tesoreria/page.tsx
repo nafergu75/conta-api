@@ -151,7 +151,7 @@ export default function TesoreríaPage() {
           >
             <div>
               <h3 className="font-semibold text-slate-900">Subir extractos</h3>
-              <p className="mt-1 text-sm text-slate-600">Importar CSV/OFX</p>
+              <p className="mt-1 text-sm text-slate-600">Importar Excel o CSV</p>
             </div>
             <div className="rounded-lg bg-purple-100 p-3">
               <ArrowDown size={24} className="text-purple-600" />
