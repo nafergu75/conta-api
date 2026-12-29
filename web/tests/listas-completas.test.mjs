@@ -145,8 +145,8 @@ test('un listado sin total (una lista a secas) se pide hasta que viene una pági
 });
 
 test('ficha del cliente, proformas, abonos y movimientos antiguos piden la lista entera', () => {
-  const ficha = leer('../app/dashboard/clientes/[id]/page.tsx');
-  assert.match(ficha, /todasLasPaginas<FacturaApi>\(\(consulta\) => apiFetch\(companyPath\(`\/income-invoices\$\{consulta\}&\$\{q\}`\)\), POR_SALTO\)/);
+  // La ficha pide sus facturas enteras de una vez, con los totales ya hechos por el servidor.
+  assert.match(leer('../app/dashboard/clientes/[id]/page.tsx'), /apiFetch<CobrosDelCliente>\(companyPath\(`\/clientes\/\$\{encodeURIComponent\(clienteId\)\}\/cobros\$\{q\}`\)\)/);
   assert.match(
     leer('../app/dashboard/proformas/page.tsx'),
     /todasLasPaginas<Proforma>\(\(consulta\) => apiFetch\(companyPath\(`\/income-invoices\$\{consulta\}&estadoDocumento=PROFORMA`\)\), POR_SALTO\)/,

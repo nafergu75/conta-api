@@ -5,7 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { getToken } from '@/lib/auth';
 import { ApiError, apiFetch, companyPath, errorMessage } from '@/lib/api';
-import { POR_SALTO, todasLasPaginas } from '@/lib/paginas';
+import { cifrasCuadran, claseEstadoCobro, porcentajeCobrado, type CobrosDelCliente } from '@/lib/fichaCliente';
+import { formatoImporte } from '@/lib/moneda';
 import { anioEspana, nombreTrimestre, rangoFechas } from '@/lib/anios';
 import { anioOTodosDeUrl, anioParaUrl, ponerEnUrl, trimestreDeUrl } from '@/lib/urlEstado';
 import { useAniosEmpresa } from '@/lib/useAniosEmpresa';
@@ -23,36 +24,14 @@ interface Cliente extends DatosFiscales {
   subcuentasEnPlan?: string[];
 }
 
-/** Factura del listado GET /income-invoices?customerId= */
-interface FacturaApi {
-  id: string;
-  numeroCompleto: string | null;
-  estadoDocumento: string;
-  fechaEmision: string;
-  fechaVencimiento?: string | null;
-  estado: string;
-  baseTotal: number;
-  totalFactura: number;
-}
-
-interface Factura {
-  id: string;
-  numero: string;
-  fecha: string;
-  vencimiento?: string;
-  total: number;
-  estado: string;
-  concepto?: string;
-  base?: number;
-}
-
 export default function ClienteDetailPage() {
   const params = useParams();
   const router = useRouter();
   const clienteId = params.id as string;
 
   const [cliente, setCliente] = useState<Cliente | null>(null);
-  const [facturas, setFacturas] = useState<Factura[]>([]);
+  /** Sus facturas del periodo elegido y los totales, calculados por el servidor. */
+  const [datos, setDatos] = useState<CobrosDelCliente | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Año (null = todos) y trimestre: filtran de verdad las facturas que se piden. Se guardan
@@ -88,7 +67,7 @@ export default function ClienteDetailPage() {
         setCliente(c);
         setError(null);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Error desconocido');
+        setError(`No se ha podido cargar el cliente: ${errorMessage(e)}`);
       } finally {
         setLoading(false);
       }
@@ -100,36 +79,20 @@ export default function ClienteDetailPage() {
   // Facturas del cliente en el año y trimestre elegidos (de la empresa activa).
   useEffect(() => {
     let vivo = true;
-    const q = new URLSearchParams({ customerId: clienteId });
+    let q = '';
     if (selectedYear !== null) {
       const t = selectedPeriod === 'year' ? null : Number(selectedPeriod.slice(1));
-      const { desde, hasta } = rangoFechas(selectedYear, t);
-      q.set('desde', desde);
-      q.set('hasta', hasta);
+      q = `?${new URLSearchParams(rangoFechas(selectedYear, t))}`;
     }
     setCargandoFacturas(true);
     setErrorFacturas('');
-    // Todas: los totales de la ficha se suman aquí.
-    todasLasPaginas<FacturaApi>((consulta) => apiFetch(companyPath(`/income-invoices${consulta}&${q}`)), POR_SALTO)
-      .then((items) => {
-        if (!vivo) return;
-        setFacturas(
-          items
-            .filter((x) => x.estadoDocumento !== 'BORRADOR')
-            .map((x) => ({
-              id: x.id,
-              numero: x.numeroCompleto ?? '',
-              fecha: x.fechaEmision,
-              vencimiento: x.fechaVencimiento ?? undefined,
-              total: Number(x.totalFactura) || 0,
-              base: Number(x.baseTotal) || 0,
-              estado: x.estado,
-            })),
-        );
+    apiFetch<CobrosDelCliente>(companyPath(`/clientes/${encodeURIComponent(clienteId)}/cobros${q}`))
+      .then((d) => {
+        if (vivo) setDatos(d);
       })
       .catch((e) => {
         if (!vivo) return;
-        setFacturas([]);
+        setDatos(null);
         setErrorFacturas(errorMessage(e));
       })
       .finally(() => vivo && setCargandoFacturas(false));
@@ -138,19 +101,15 @@ export default function ClienteDetailPage() {
     };
   }, [clienteId, selectedYear, selectedPeriod]);
 
-  const formatCurrency = (n: number) =>
-    n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', useGrouping: true });
+  const importe = (n: number) => formatoImporte(n, datos?.monedaCuenta);
   // Los totales, cuando ya están todas las facturas del periodo elegido.
   const totalONada = (texto: string) => (cargandoFacturas ? '…' : texto);
   // AAAA-MM-DD -> DD/MM/AAAA, sin Date (no cambia con la hora del navegador).
   const formatDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
-  const totalFacturado = facturas.reduce((sum, f) => sum + f.total, 0);
-  const totalCobrado = facturas
-    .filter((f) => f.estado === 'PAID' || f.estado === 'Pagada')
-    .reduce((sum, f) => sum + f.total, 0);
-  const totalPendiente = totalFacturado - totalCobrado;
-  const porcentajeCobrado = totalFacturado > 0 ? (totalCobrado / totalFacturado) * 100 : 0;
+  const facturas = datos?.facturas ?? [];
+  const totales = datos?.totales ?? { facturado: 0, cobrado: 0, pendiente: 0 };
+  const porcentaje = porcentajeCobrado(totales);
 
   if (loading) {
     return (
@@ -166,7 +125,7 @@ export default function ClienteDetailPage() {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <p className="text-rose-600">Cliente no encontrado</p>
+          <p className="text-rose-600">{error ?? 'Cliente no encontrado'}</p>
         </div>
       </div>
     );
@@ -259,11 +218,11 @@ export default function ClienteDetailPage() {
             <div className="grid grid-cols-2 gap-4 mb-6">
               <div>
                 <p className="text-sm text-slate-600 mb-1">Total Facturado</p>
-                <p className="text-2xl font-bold text-slate-900">{totalONada(formatCurrency(totalFacturado))}</p>
+                <p className="text-2xl font-bold text-slate-900">{totalONada(importe(totales.facturado))}</p>
               </div>
               <div>
                 <p className="text-sm text-slate-600 mb-1">Total Cobrado</p>
-                <p className="text-2xl font-bold text-emerald-600">{totalONada(formatCurrency(totalCobrado))}</p>
+                <p className="text-2xl font-bold text-emerald-600">{totalONada(importe(totales.cobrado))}</p>
               </div>
             </div>
           </div>
@@ -274,20 +233,25 @@ export default function ClienteDetailPage() {
               <div className="h-6 bg-slate-100 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-emerald-500 transition-all"
-                  style={{ width: `${porcentajeCobrado}%` }}
+                  style={{ width: `${cargandoFacturas ? 0 : porcentaje}%` }}
                 />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <p className="text-emerald-600 font-semibold">Cobrado</p>
-                <p className="text-slate-900">{totalONada(`${Math.round(porcentajeCobrado)}%`)}</p>
+                <p className="text-slate-900">{totalONada(`${porcentaje}%`)}</p>
               </div>
               <div>
                 <p className="text-amber-600 font-semibold">Pendiente</p>
-                <p className="text-slate-900">{totalONada(formatCurrency(totalPendiente))}</p>
+                <p className="text-slate-900">{totalONada(importe(totales.pendiente))}</p>
               </div>
             </div>
+            {!cargandoFacturas && datos !== null && datos.aFavor > 0 && (
+              <p className="mt-4 border-t border-slate-100 pt-3 text-sm text-violet-700">
+                Tiene {importe(datos.aFavor)} a su favor, por abonos sin devolver o cobros de más (contando todos los años).
+              </p>
+            )}
           </div>
         </div>
 
@@ -309,14 +273,14 @@ export default function ClienteDetailPage() {
                   <th className="text-left px-6 py-3 font-semibold text-sm text-slate-900">
                     Vencimiento
                   </th>
-                  <th className="text-left px-6 py-3 font-semibold text-sm text-slate-900">
-                    Concepto
+                  <th className="text-right px-6 py-3 font-semibold text-sm text-slate-900">
+                    Base
                   </th>
                   <th className="text-right px-6 py-3 font-semibold text-sm text-slate-900">
-                    Base (€)
+                    Total
                   </th>
                   <th className="text-right px-6 py-3 font-semibold text-sm text-slate-900">
-                    Total (€)
+                    Pendiente
                   </th>
                 </tr>
               </thead>
@@ -332,34 +296,28 @@ export default function ClienteDetailPage() {
                     <tr key={factura.id} className="hover:bg-slate-50">
                       <td className="px-6 py-4">
                         <span
-                          className={`inline-block px-2.5 py-1 rounded text-xs font-semibold ${
-                            factura.estado === 'PAID' || factura.estado === 'Pagada'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-amber-100 text-amber-700'
-                          }`}
+                          className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${claseEstadoCobro(factura.estado)}`}
                         >
-                          {factura.estado === 'PAID' || factura.estado === 'Pagada'
-                            ? 'Pagada'
-                            : 'Pendiente'}
+                          {factura.estado}
                         </span>
                       </td>
                       <td className="px-6 py-4 font-mono text-sm text-slate-900">
-                        {factura.numero}
+                        {factura.numeroCompleto ?? ''}
                       </td>
                       <td className="px-6 py-4 text-sm text-slate-600">
-                        {formatDate(factura.fecha)}
+                        {formatDate(factura.fechaEmision)}
                       </td>
                       <td className="px-6 py-4 text-sm text-slate-600">
-                        {factura.vencimiento ? formatDate(factura.vencimiento) : '-'}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-slate-600 max-w-xs truncate">
-                        {factura.concepto || '-'}
+                        {factura.fechaVencimiento ? formatDate(factura.fechaVencimiento) : '-'}
                       </td>
                       <td className="px-6 py-4 text-sm text-right text-slate-900 font-mono">
-                        {formatCurrency(factura.base || 0)}
+                        {importe(factura.base)}
                       </td>
                       <td className="px-6 py-4 text-sm text-right text-slate-900 font-mono font-semibold">
-                        {formatCurrency(factura.total)}
+                        {importe(factura.total)}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-right text-slate-900 font-mono">
+                        {importe(factura.pendiente)}
                       </td>
                     </tr>
                   ))
@@ -370,6 +328,14 @@ export default function ClienteDetailPage() {
           <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 text-sm text-slate-600">
             {cargandoFacturas ? 'Cargando…' : facturas.length === 1 ? '1 factura' : `${facturas.length} facturas`}
             {!cargandoFacturas && selectedYear !== null ? ` en ${selectedPeriod === 'year' ? selectedYear : `el ${selectedPeriod.slice(1)}T de ${selectedYear}`}` : ''}
+            {!cargandoFacturas && selectedYear !== null && !cifrasCuadran(totales) && (
+              <p className="mt-1">
+                Lo pendiente es a día de hoy y ya descuenta los abonos, aunque sean de otras fechas. Por eso en un periodo lo cobrado y lo pendiente pueden no sumar lo facturado.
+              </p>
+            )}
+            {facturas.some((f) => f.estado === 'Sustituida') && (
+              <p className="mt-1">Las facturas sustituidas no suman en los totales: cuenta la que las sustituye.</p>
+            )}
           </div>
         </div>
         </>

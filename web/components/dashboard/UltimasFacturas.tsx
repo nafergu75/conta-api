@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { CaretRight } from '@phosphor-icons/react';
+import { claseEstadoCobro } from '@/lib/fichaCliente';
 import { formatoImporte } from '@/lib/moneda';
 import { fechaCorta, type UltimaFacturaPanel } from '@/lib/panel';
 
@@ -12,20 +13,10 @@ interface Props {
   puedeAbrir: { venta: boolean; gasto: boolean };
 }
 
-/** Color del estado de cobro o de pago. */
-function claseEstado(estado: string): string {
-  if (estado === 'Cobrada' || estado === 'Pagada') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-  if (estado === 'Vencida') return 'bg-rose-50 text-rose-700 border-rose-200';
-  if (estado === 'Rectificativa' || estado === 'Abono') return 'bg-violet-50 text-violet-700 border-violet-200';
-  if (estado.startsWith('Pendiente') || estado === 'Pagada en parte' || estado === 'Cobrada en parte') return 'bg-amber-50 text-amber-700 border-amber-200';
-  // «Sustituida» (la original de una rectificativa por sustitución), «Anulada» y cualquier otro: neutro.
-  return 'bg-slate-100 text-slate-700 border-slate-300';
-}
-
 const tipoTexto = (f: UltimaFacturaPanel) => (f.tipo === 'venta' ? 'Venta' : 'Gasto');
 
 function Estado({ estado }: { estado: string }) {
-  return <span className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${claseEstado(estado)}`}>{estado}</span>;
+  return <span className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${claseEstadoCobro(estado)}`}>{estado}</span>;
 }
 
 /**
