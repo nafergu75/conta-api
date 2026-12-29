@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { ArrowCounterClockwise, ArrowLeft, Plus, Trash, WarningCircle } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/dashboard/components/Tooltip';
 import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
-import { clientesParaFacturar, todosLosClientes } from '@/lib/clientes';
+import { clientesParaFacturar } from '@/lib/clientes';
+import { todasLasPaginas } from '@/lib/paginas';
 import {
   DESVIACION_AVISO,
   desviacion,
@@ -38,6 +39,7 @@ import { errorVerifactu, MAX_DESCRIPCION_OPERACION, propuestaSimplificada, type 
 import { useAvisoPlanAnterior } from '@/components/contabilidad/AvisoPlanAnterior';
 import BloqueRectificativaVenta from '@/components/ventas/BloqueRectificativaVenta';
 import { AvisoServidorAnterior, BloqueRectificaFueraAnterior } from '@/components/ventas/RectificativaServidorAnterior';
+import OpcionesProducto from '@/components/ventas/OpcionesProducto';
 import LineasEnvases, { kgPropuestos, seguirPropuestas, udsPropuestas } from '@/components/ventas/LineasEnvases';
 import ResumenEnvases, { type SinIeepnr } from '@/components/ventas/ResumenEnvases';
 import LineasCeramica, { cantidadCeramica, propuestasCeramica, seguirPropuestasCeramica } from '@/components/ventas/LineasCeramica';
@@ -578,6 +580,8 @@ function FormularioFactura() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [series, setSeries] = useState<Serie[]>([]);
   const [productos, setProductos] = useState<Producto[]>([]);
+  /** No se ha podido leer el catálogo: se avisa, porque el desplegable saldría vacío. */
+  const [sinProductos, setSinProductos] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
@@ -739,17 +743,19 @@ function FormularioFactura() {
     (async () => {
       try {
         const [cli, ser, prod, ajustes] = await Promise.all([
-          todosLosClientes<Cliente>((consulta) => apiFetch(companyPath(`/clientes${consulta}`))),
+          todasLasPaginas<Cliente>((consulta) => apiFetch(companyPath(`/clientes${consulta}`))),
           apiFetch<Serie[]>(companyPath('/series?tipoDocumento=FACTURA')),
-          apiFetch<{ items: Producto[] }>(companyPath('/productos?limit=1000&activos=true')).catch(() => ({ items: [] })),
+          // También los de baja: un borrador puede tener uno puesto (OpcionesProducto quita los demás).
+          todasLasPaginas<Producto>((consulta) => apiFetch(companyPath(`/productos${consulta}`))).catch(() => null),
           // Valores por defecto (Configuracion > Facturacion). Si no se pueden leer, los de siempre.
           apiFetch<AjustesFacturacionApi>(companyPath('/ajustes-facturacion')).catch(() => null),
         ]);
         setClientes(cli);
         const activas = ser.filter((s) => s.activa);
         setSeries(activas);
-        const catalogo = prod.items ?? [];
+        const catalogo = prod ?? [];
         setProductos(catalogo);
+        setSinProductos(prod === null);
         const productoDe = (id?: string | null) => catalogo.find((p) => p.id === id);
         // El IEEPNR solo se repercute en España y si la empresa lo ha activado (el servidor manda al guardar).
         if (ajustes) setAjustesIeepnr({ repercute: !!ajustes.empresaEspanola && ajustes.ieepnrRepercute === true, porKg: Number(ajustes.ieepnrPorKg ?? 0.45) || 0.45 });
@@ -2736,6 +2742,12 @@ function FormularioFactura() {
             </span>
           </p>
         )}
+        {sinProductos && (
+          <p role="status" className="flex gap-2 border-b border-amber-200 bg-amber-50 px-5 py-2 text-sm text-amber-900">
+            <WarningCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>No se han podido cargar los productos. Recarga la página para elegirlos, o escribe las líneas a mano.</span>
+          </p>
+        )}
         {envases ? (
           <LineasEnvases
             lineas={lineas}
@@ -2822,12 +2834,7 @@ function FormularioFactura() {
                         value={l.productoServicioId}
                         onChange={(e) => elegirProducto(l.clave, e.target.value)}
                       >
-                        <option value="">Libre</option>
-                        {productos.filter((p) => !p.bloqueado).map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.referencia} — {p.descripcion}
-                          </option>
-                        ))}
+                        <OpcionesProducto productos={productos} elegido={l.productoServicioId} />
                       </select>
                     </td>
                     <td className="px-3 py-2">
