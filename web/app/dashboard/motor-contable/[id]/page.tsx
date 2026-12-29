@@ -490,7 +490,7 @@ export default function AsientoDetailPage() {
         title="Anular asiento"
         message={
           asiento.estado === 'POSTED'
-            ? `¿Anular el asiento ${asiento.numeroAsiento}? Con su mes abierto queda anulado sin más. Con el mes cerrado o bloqueado se hace un contraasiento, con fecha de un mes abierto, que lo deja a cero.`
+            ? `¿Anular el asiento ${asiento.numeroAsiento}? Con su mes abierto queda anulado sin más. Con el mes bloqueado o el ejercicio cerrado se hace un contraasiento, con fecha de un mes abierto, que lo deja a cero.`
             : `¿Anular el asiento ${asiento.numeroAsiento}?`
         }
         details={

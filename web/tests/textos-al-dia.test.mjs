@@ -26,5 +26,12 @@ test('nadie promete OFX: la subida de extractos admite Excel y CSV', () => {
 test('la ventana de anular un asiento dice cuándo hay contraasiento y cuándo no', () => {
   const fuente = leer('app/dashboard/motor-contable/[id]/page.tsx');
   assert.doesNotMatch(fuente, /\? Se hará un contraasiento que lo deja a cero\./);
-  assert.match(fuente, /Con su mes abierto queda anulado sin más\. Con el mes cerrado o bloqueado se hace un contraasiento/);
+  assert.match(fuente, /Con su mes abierto queda anulado sin más\. Con el mes bloqueado o el ejercicio cerrado se hace un contraasiento/);
+});
+
+test('los textos nombran menús que existen', () => {
+  const viejos = /Impuestos (>|&gt;) Ajustes fiscales|\bFiscal (>|&gt;) /;
+  const con = [];
+  for (const carpeta of ['app', 'components', 'lib']) for (const ruta of fuentes(carpeta)) if (viejos.test(leer(ruta))) con.push(ruta);
+  assert.deepEqual(con, []);
 });

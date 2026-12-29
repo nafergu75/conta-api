@@ -123,7 +123,7 @@ export default function ExclusionVerifactu({
       titulo: 'Sí: lleva los libros del IVA por el SII',
       ayuda: 'Quien lleva los libros por el SII no tiene que usar VERI*FACTU.',
       deshabilitada: activo || !guardada?.sii,
-      porQue: activo ? undefined : !guardada?.sii ? 'Primero márcalo en Impuestos > Ajustes fiscales.' : undefined,
+      porQue: activo ? undefined : !guardada?.sii ? 'Primero márcalo en Más > Configuración > Impuestos.' : undefined,
     },
     {
       valor: 'FORAL',
@@ -157,7 +157,7 @@ export default function ExclusionVerifactu({
         <form onSubmit={alEnviar} noValidate className="mt-4 space-y-4">
           {siiGuardadaSinAjuste && (
             <Aviso>
-              La exclusión por el SII no vale ahora: en Impuestos &gt; Ajustes fiscales ya no está marcado el SII. Mientras sea así, VERI*FACTU le afecta.
+              La exclusión por el SII no vale ahora: en Más &gt; Configuración &gt; Impuestos ya no está marcado el SII. Mientras sea así, VERI*FACTU le afecta.
             </Aviso>
           )}
           {siiSinConfirmar && (
