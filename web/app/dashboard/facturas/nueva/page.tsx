@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ArrowCounterClockwise, ArrowLeft, Plus, Trash, WarningCircle } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/dashboard/components/Tooltip';
 import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
-import { clientesParaFacturar } from '@/lib/clientes';
+import { clientesParaFacturar, todosLosClientes } from '@/lib/clientes';
 import {
   DESVIACION_AVISO,
   desviacion,
@@ -739,13 +739,13 @@ function FormularioFactura() {
     (async () => {
       try {
         const [cli, ser, prod, ajustes] = await Promise.all([
-          apiFetch<{ items: Cliente[] } | Cliente[]>(companyPath('/clientes?limit=1000')),
+          todosLosClientes<Cliente>((consulta) => apiFetch(companyPath(`/clientes${consulta}`))),
           apiFetch<Serie[]>(companyPath('/series?tipoDocumento=FACTURA')),
           apiFetch<{ items: Producto[] }>(companyPath('/productos?limit=1000&activos=true')).catch(() => ({ items: [] })),
           // Valores por defecto (Configuracion > Facturacion). Si no se pueden leer, los de siempre.
           apiFetch<AjustesFacturacionApi>(companyPath('/ajustes-facturacion')).catch(() => null),
         ]);
-        setClientes(Array.isArray(cli) ? cli : cli.items ?? []);
+        setClientes(cli);
         const activas = ser.filter((s) => s.activa);
         setSeries(activas);
         const catalogo = prod.items ?? [];

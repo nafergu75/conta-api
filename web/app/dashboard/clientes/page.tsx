@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Plus, MagnifyingGlass, X, Trash } from '@phosphor-icons/react';
 import { getToken, getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
+import { todosLosClientes } from '@/lib/clientes';
 import { borradoConAlternativa } from '@/lib/empresaDesactivada';
 import { mensajeSinAcceso, PantallaSinAcceso } from '@/components/dashboard/SinAcceso';
 import { nombreNumeroFiscal, nombrePais, PAISES, PAISES_UE, pareceNifIvaUe } from '@/lib/fiscal';
@@ -62,8 +63,7 @@ export default function ClientesPage() {
     setLoading(true);
     try {
       // apiFetch: un 401 lleva al login y la contraseña provisional, a cambiarla.
-      const d = await apiFetch<{ items?: Cliente[] } | Cliente[]>(companyPath('/clientes?limit=100'));
-      setClientes((Array.isArray(d) ? d : d?.items) ?? []);
+      setClientes(await todosLosClientes<Cliente>((consulta) => apiFetch(companyPath(`/clientes${consulta}`))));
       setError(null);
       setSinAcceso(null);
     } catch (e) {

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { apiFetch, companyPath, errorMessage } from '@/lib/api';
+import { todosLosClientes } from '@/lib/clientes';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte } from '@/lib/moneda';
 import { ETIQUETA_CORTA, useContextoFiscal } from '@/lib/fiscal';
@@ -114,8 +115,8 @@ export default function FacturasPage() {
 
   // Clientes (para buscar por NIF): una vez.
   useEffect(() => {
-    apiFetch<{ items: Cliente[] } | Cliente[]>(companyPath('/clientes?limit=1000'))
-      .then((cli) => setClientes(Array.isArray(cli) ? cli : cli.items ?? []))
+    todosLosClientes<Cliente>((consulta) => apiFetch(companyPath(`/clientes${consulta}`)))
+      .then(setClientes)
       .catch(() => undefined);
   }, []);
 
