@@ -7,6 +7,7 @@ import { apiFetch, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { hoyEspana } from '@/lib/verifactu';
 import { nuevaClaveIdempotencia } from '@/lib/claveIdempotencia';
+import { yaMovido } from '@/lib/yaMovido';
 import {
   ANIO_GESTORIA,
   eur,
@@ -132,6 +133,7 @@ function Detalle({ partida, puedeEscribir, onCerrar, onHecho }: { partida: Parti
   const [error, setError] = useState('');
   const [fecha, setFecha] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const movido = yaMovido(partida, eur.format);
 
   useEffect(() => {
     partidasApi
@@ -163,13 +165,9 @@ function Detalle({ partida, puedeEscribir, onCerrar, onHecho }: { partida: Parti
           {eur.format(partida.compensado)} se han descontado con abonos del proveedor. Se ven y se anulan en la ficha del abono, en Compras.
         </p>
       )}
-      {!!partida.enFactura && (
-        <p className="mt-2 text-sm text-slate-600">
-          {eur.format(partida.enFactura)} ya se {partida.tipo === 'COBRO' ? 'cobraron' : 'pagaron'} en la propia factura, antes de traer la contabilidad. Se ven y se anulan en la ficha de la factura, en {partida.tipo === 'COBRO' ? 'Ventas' : 'Compras'}.
-        </p>
-      )}
+      {movido && <p className="mt-2 text-sm text-slate-600">{movido.largo}</p>}
       {!liqs && !error && <p className="mt-3 text-sm text-slate-500">Cargando…</p>}
-      {liqs && liqs.length === 0 && partida.compensado === 0 && !partida.enFactura && <p className="mt-3 text-sm text-slate-600">Todavía no tiene cobros ni pagos.</p>}
+      {liqs && liqs.length === 0 && partida.compensado === 0 && !movido && <p className="mt-3 text-sm text-slate-600">Todavía no tiene cobros ni pagos.</p>}
       {liqs && liqs.length > 0 && (
         <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
           {liqs.map((l) => (
@@ -339,6 +337,7 @@ export function Pendientes({ solo }: { solo?: 'COBRO' | 'PAGO' } = {}) {
             <ul className="divide-y divide-slate-100">
               {datos.partidas.map((p) => {
                 const [texto, clase] = ESTADO[p.estado] ?? [p.estado, 'bg-slate-100 text-slate-700'];
+                const movido = yaMovido(p, eur.format);
                 return (
                   <li key={p.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
                     <div className="min-w-0">
@@ -351,7 +350,7 @@ export function Pendientes({ solo }: { solo?: 'COBRO' | 'PAGO' } = {}) {
                         {p.fechaVencimiento ? ` · vence el ${fechaEs(p.fechaVencimiento)}` : ''} · <span className="font-mono">{p.subcuenta}</span>
                         {p.moneda !== 'EUR' ? ` · en ${p.moneda}` : ''}
                         {p.compensado !== 0 ? ` · ${eur.format(p.compensado)} descontados con abonos` : ''}
-                        {p.enFactura ? ` · ${eur.format(p.enFactura)} ya ${p.tipo === 'COBRO' ? 'cobrados' : 'pagados'} en la factura` : ''}
+                        {movido ? ` · ${movido.corto}` : ''}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 sm:justify-end">
