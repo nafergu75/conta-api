@@ -406,6 +406,8 @@ export interface PartidaVista {
   liquidado: number;
   /** De lo liquidado, lo descontado con abonos del proveedor (sin movimiento de dinero). */
   compensado: number;
+  /** De lo liquidado, lo que ya se cobró o se pagó en la app antes de traer la contabilidad (con el signo de lo pendiente: negativo si es una devolución). */
+  enFactura?: number;
   pendiente: number;
   moneda: string;
   sinDetalle: boolean;
