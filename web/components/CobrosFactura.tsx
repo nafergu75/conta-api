@@ -7,6 +7,8 @@ import { ApiError, apiFetch, campoDelError, companyPath, errorMessage } from '@/
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { formatoImporte, formatoTipo, parseImporte, parseTipo, redondear2, textoTipo } from '@/lib/moneda';
 import { hoyIso } from '@/lib/anios';
+import { ANIO_GESTORIA } from '@/lib/arranque';
+import { registrableAqui, type EnPendienteDeGestoria } from '@/lib/cobroGestoria';
 import { nuevaClaveIdempotencia } from '@/lib/claveIdempotencia';
 
 /**
@@ -76,6 +78,8 @@ interface Resumen {
   estado: string;
   /** Subcuenta del cliente o proveedor contra la que va el cobro o pago (43000012, 41000007...). */
   cuentaTercero?: string | null;
+  /** Ventas que la gestoría trajo como pendientes: lo que queda allí se cobra allí, y aquí solo el resto. */
+  enPendienteDeGestoria?: EnPendienteDeGestoria;
   cobros: Cobro[];
 }
 
@@ -331,6 +335,10 @@ export default function CobrosFactura({
     if (esAbono) return resumen.importePendienteCuenta !== undefined ? -resumen.importePendienteCuenta : pendiente;
     return Math.min(resumen.importePendienteCuenta ?? pendiente, topeSustitucion?.cuenta ?? Infinity);
   })();
+  // Entre los pendientes de la gestoría: aquí solo se registra lo que no está allí (p. ej. un recibo devuelto después).
+  const gestoria = sustituidaPor ? undefined : resumen?.enPendienteDeGestoria;
+  const registrable = registrableAqui(pendiente, pendienteCuenta, gestoria);
+  const enGestoria = Math.abs(gestoria?.importe ?? 0);
   const devuelto = activos.reduce((a, c) => a + Math.abs(c.importeDoc ?? c.importe), 0);
   // Se puede registrar un cobro aquí: no en una sustituida (se cobra en su sustituta) ni mientras se lee lo cobrado a la que sustituye.
   const admiteCobros = !sustituidaPor && cobradoSustituida !== undefined;
@@ -380,7 +388,7 @@ export default function CobrosFactura({
             </p>
           )}
         </div>
-        {puedeEditar && resumen && pendiente > 0 && admiteCobros && (
+        {puedeEditar && resumen && registrable.doc > 0 && admiteCobros && (
           <button
             type="button"
             disabled={ocupado}
@@ -391,6 +399,17 @@ export default function CobrosFactura({
           </button>
         )}
       </div>
+
+      {enGestoria > 0 && gestoria && (
+        <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+          {fmtCuenta(enGestoria)} {esAbono ? 'se devuelven' : 'se cobran'} en{' '}
+          <Link href="/dashboard/ventas/pendientes-2026" className="font-medium underline">
+            Cobros pendientes de {ANIO_GESTORIA}
+          </Link>{' '}
+          ({gestoria.numeroDocumento}), porque los trajo la gestoría.
+          {registrable.doc > 0 && ` Aquí, ${fmt(registrable.doc)}.`}
+        </p>
+      )}
 
       {error && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {aviso && <p role="status" className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">{aviso}</p>}
@@ -442,8 +461,8 @@ export default function CobrosFactura({
           tipo={tipo}
           abono={esAbono}
           base={base}
-          pendiente={pendiente}
-          pendienteCuenta={pendienteCuenta}
+          pendiente={registrable.doc}
+          pendienteCuenta={registrable.cuenta}
           cuentaTercero={resumen.cuentaTercero ?? null}
           // La forma de pago es la del cobro: en la devolución de un abono de venta no cuenta (se propone el banco).
           formaPago={tipo === 'INGRESO' && !esAbono ? formaPago : undefined}
