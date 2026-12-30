@@ -163,8 +163,13 @@ function Detalle({ partida, puedeEscribir, onCerrar, onHecho }: { partida: Parti
           {eur.format(partida.compensado)} se han descontado con abonos del proveedor. Se ven y se anulan en la ficha del abono, en Compras.
         </p>
       )}
+      {!!partida.enFactura && (
+        <p className="mt-2 text-sm text-slate-600">
+          {eur.format(partida.enFactura)} ya se {partida.tipo === 'COBRO' ? 'cobraron' : 'pagaron'} en la propia factura, antes de traer la contabilidad. Se ven y se anulan en la ficha de la factura, en {partida.tipo === 'COBRO' ? 'Ventas' : 'Compras'}.
+        </p>
+      )}
       {!liqs && !error && <p className="mt-3 text-sm text-slate-500">Cargando…</p>}
-      {liqs && liqs.length === 0 && partida.compensado === 0 && <p className="mt-3 text-sm text-slate-600">Todavía no tiene cobros ni pagos.</p>}
+      {liqs && liqs.length === 0 && partida.compensado === 0 && !partida.enFactura && <p className="mt-3 text-sm text-slate-600">Todavía no tiene cobros ni pagos.</p>}
       {liqs && liqs.length > 0 && (
         <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
           {liqs.map((l) => (
@@ -346,6 +351,7 @@ export function Pendientes({ solo }: { solo?: 'COBRO' | 'PAGO' } = {}) {
                         {p.fechaVencimiento ? ` · vence el ${fechaEs(p.fechaVencimiento)}` : ''} · <span className="font-mono">{p.subcuenta}</span>
                         {p.moneda !== 'EUR' ? ` · en ${p.moneda}` : ''}
                         {p.compensado !== 0 ? ` · ${eur.format(p.compensado)} descontados con abonos` : ''}
+                        {p.enFactura ? ` · ${eur.format(p.enFactura)} ya ${p.tipo === 'COBRO' ? 'cobrados' : 'pagados'} en la factura` : ''}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 sm:justify-end">
