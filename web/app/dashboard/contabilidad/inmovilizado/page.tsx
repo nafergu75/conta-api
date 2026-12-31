@@ -369,16 +369,19 @@ export default function InmovilizadoPage() {
                       <span className="text-slate-600">
                         Queda <span className="font-semibold tabular-nums text-slate-900">{eur.format(a.valorNeto)}</span>
                       </span>
-                      {puedeEditar && a.activo && (
+                      {puedeEditar && (
                         <span className="flex gap-3">
-                          {a.editable && (
+                          {/* Uno de baja tambien: la carga de la gestoria puede pedir que se corrija. Las fichas que retiro otra carga no tienen fecha de baja. */}
+                          {a.editable && (a.activo || a.fechaBaja) && (
                             <button type="button" className="text-xs font-medium text-emerald-700 hover:underline" onClick={() => setEditando(a)}>
                               Cambiar
                             </button>
                           )}
-                          <button type="button" className="text-xs font-medium text-red-600 hover:underline" disabled={ocupado} onClick={() => darDeBaja(a)}>
-                            Dar de baja
-                          </button>
+                          {a.activo && (
+                            <button type="button" className="text-xs font-medium text-red-600 hover:underline" disabled={ocupado} onClick={() => darDeBaja(a)}>
+                              Dar de baja
+                            </button>
+                          )}
                         </span>
                       )}
                     </div>
