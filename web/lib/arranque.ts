@@ -463,12 +463,22 @@ export const numero = (n: number) => {
 /** «1 cuenta» / «3 cuentas». */
 export const varios = (n: number, uno: string, muchos: string) => `${numero(n)} ${n === 1 ? uno : muchos}`;
 
-/** Importe escrito por la persona («1.250,30», «1250.30», «-80») a número; null si está vacío o no se entiende. */
+/** Importe escrito por la persona («1.250,30», «10.000», «1250.30», «-80») a número; null si está vacío o no se entiende. */
 export function leerImporte(texto: string): number | null {
   const t = texto.trim().replace(/\s|€/g, '');
   if (!t) return null;
-  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
+  // «10.000» son diez mil, no diez: grupos de tres cifras tras el punto y sin empezar por cero (igual que el servidor).
+  const conMiles = t.includes(',') || /^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(t);
+  const n = Number(conMiles ? t.replace(/\./g, '').replace(',', '.') : t);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+}
+
+/** Porcentaje escrito por la persona («16», «12,5 %») a número; null si está vacío y NaN si no se entiende. */
+export function leerPorcentaje(texto: string): number | null {
+  const t = texto.trim();
+  if (!t) return null;
+  const sin = t.replace(/%$/, '').trim();
+  return sin ? Number(sin.replace(',', '.')) : NaN;
 }
 
 /** Número para un campo de texto con coma decimal. */
