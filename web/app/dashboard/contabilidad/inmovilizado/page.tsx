@@ -6,7 +6,7 @@ import { Tooltip } from '@/app/dashboard/components/Tooltip';
 import { apiFetch, campoDelError, companyPath, errorMessage } from '@/lib/api';
 import { getUser, tieneAlgunPermiso } from '@/lib/auth';
 import { hoyEspana } from '@/lib/verifactu';
-import { eur, fechaEs, importeEnCampo, leerImporte } from '@/lib/arranque';
+import { eur, fechaEs, importeEnCampo, leerImporte, leerPorcentaje } from '@/lib/arranque';
 import { Bloque, boton, botonSecundario, campo, Cifra, Cifras, Dialogo, Nota } from '../arranque/comun';
 
 /**
@@ -111,6 +111,14 @@ function FormActivo({ activo, onCerrar, onGuardado }: { activo: Activo | null; o
     setError('');
     setCampoMal(undefined);
     const importe = (t: string) => (t.trim() ? leerImporte(t) : null);
+    // Lo que no se entiende no se envía: llegaría vacío, y el servidor lo tomaría por un cero.
+    const ilegible = (['coste', 'valorResidual', 'amortAcumuladaInicial'] as const).find((k) => f[k].trim() && importe(f[k]) === null);
+    const porcentaje = leerPorcentaje(f.coeficiente);
+    if (ilegible || Number.isNaN(porcentaje)) {
+      setError(ilegible ? `No entiendo el importe «${f[ilegible].trim()}»: escríbelo como 1.250,30.` : `No entiendo el porcentaje «${f.coeficiente.trim()}»: escríbelo como 16 o 12,5.`);
+      setCampoMal(ilegible ?? 'coeficiente');
+      return;
+    }
     const cuerpo = {
       descripcion: f.descripcion.trim(),
       subcuentaBien: f.subcuentaBien.trim(),
@@ -122,7 +130,7 @@ function FormActivo({ activo, onCerrar, onGuardado }: { activo: Activo | null; o
       valorResidual: importe(f.valorResidual) ?? 0,
       amortAcumuladaInicial: importe(f.amortAcumuladaInicial) ?? 0,
       ...(f.fechaAmortAcumulada ? { fechaAmortAcumulada: f.fechaAmortAcumulada } : {}),
-      coeficiente: f.coeficiente.trim() ? Number(f.coeficiente.replace(',', '.')) : null,
+      coeficiente: porcentaje,
     };
     setOcupado(true);
     try {
@@ -250,9 +258,9 @@ export default function InmovilizadoPage() {
   };
 
   const darDeBaja = (a: Activo) => {
-    const fecha = window.prompt(`Fecha de baja de «${a.descripcion}» (AAAA-MM-DD):`, hoyEspana());
+    const fecha = window.prompt(`Fecha de baja de «${a.descripcion}» (AAAA-MM-DD):`, a.fechaBaja ?? hoyEspana());
     if (!fecha) return;
-    accion(() => apiFetch(companyPath(`/inmovilizado/${a.id}/baja`), { method: 'POST', body: JSON.stringify({ fechaBaja: fecha.trim() }) }), 'Bien dado de baja.');
+    accion(() => apiFetch(companyPath(`/inmovilizado/${a.id}/baja`), { method: 'POST', body: JSON.stringify({ fechaBaja: fecha.trim() }) }), a.activo ? 'Bien dado de baja.' : 'Fecha de baja cambiada.');
   };
 
   return (
@@ -380,6 +388,12 @@ export default function InmovilizadoPage() {
                           {a.activo && (
                             <button type="button" className="text-xs font-medium text-red-600 hover:underline" disabled={ocupado} onClick={() => darDeBaja(a)}>
                               Dar de baja
+                            </button>
+                          )}
+                          {/* El aviso de bienes repetidos pide corregirla, y el servidor lo admite. */}
+                          {!a.activo && a.fechaBaja && (
+                            <button type="button" className="text-xs font-medium text-slate-600 hover:underline" disabled={ocupado} onClick={() => darDeBaja(a)}>
+                              Cambiar la fecha de baja
                             </button>
                           )}
                         </span>
